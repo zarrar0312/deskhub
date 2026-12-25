@@ -1,0 +1,34 @@
+{
+  "generatedAt": "2026-12-15T19:07:00+05:30",
+  "machine": {
+    "os": "Windows 11",
+    "cpu": "Intel i5-12500H",
+    "ramGiB": 15.7,
+    "gpu": "Intel Iris Xe (2.0 GiB)"
+  },
+  "gates": {
+    "G5_1_open_webui_vs_track_b": {
+      "decision": "Track B (Native React AiChatPage)",
+      "reason": "Open WebUI measured 1,821.7 MB, >60s boot timeout, contacted huggingface.co during boot"
+    },
+    "G6_1_speech_rtf": {
+      "kokoroVoice": "af_heart",
+      "whisperModel": "ggml-base.en.bin",
+      "audioSec": 5.03,
+      "transcribeMs": 1583,
+      "rtf": 0.315,
+      "threshold": 0.7,
+      "passed": true
+    }
+  },
+  "p1_p3_benchmarks": {
+    "ollamaDecodeTokPerSec": "11.00 - 11.18 tok/s (qwen3:4b-instruct-2507-q4_K_M, q8_0 KV, flash_attention)",
+    "toolCallingBakeoff": "29/30 (96.7%)"
+  },
+  "checks": {
+    "unitTests": "26/26 files, 106/106 tests",
+    "slowLiveTests": "4/4 files, 8/8 tests",
+    "e2eTests": "3/3 suites (local-ai-workspace, account-selection, checklist-bugs)",
+    "depcruise": "0 violations (158 modules)"
+  }
+}

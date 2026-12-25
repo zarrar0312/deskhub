@@ -1,0 +1,7 @@
+# Desk Hub Page 4 — Known Limits & Decisions (`KNOWN_LIMITS.md`)
+
+1. **D-OWUI (Gate G5.1 — Track B Selected):** Open WebUI (`open-webui`) was benchmarked at `1,821.7 MB` on disk, exceeded the `60,000 ms` boot budget, and attempted an external `huggingface.co` model download during boot. Per Gate G5.1, Desk Hub uses the native React workspace (`AiChatPage.jsx` + `markdown-it` + `highlight.js` + `dompurify`).
+2. **D-ESPEAK (Kokoro TTS / `espeak-ng` GPL-3.0):** `kokoro-js@1.2.1` depends transitively on `phonemizer` (`espeak-ng`, GPL-3.0). It is therefore **never** bundled in the Desk Hub Windows installer; it is downloaded on-demand by the user into `%APPDATA%\DeskHub\ai\bin\kokoro\` with fallback to Windows Speech Synthesis if not yet installed.
+3. **Hardware Envelope (CPU / Integrated GPU):** Tested on Windows 11 (`i5-12500H`, `15.70 GiB` RAM, Intel Iris Xe `2.0 GiB`). Default chat (`qwen3:4b-instruct-2507-q4_K_M`, 4k context, `q8_0` KV cache + flash attention) runs at ~11 tok/s and fits inside the 60% RAM budget (`~9.4 GiB`). Larger models (7B+) are hidden/blocked on <=16 GB machines without discrete VRAM.
+4. **Work Mode Folder Guard:** Drive roots (`C:\`), Windows system folders, `%APPDATA%\DeskHub`, UNC network paths, and `..` traversal are rejected. Shadow-git checkpoints snapshot project files up to 50 MB each inside `%APPDATA%\DeskHub\ai\checkpoints\`.
+5. **Deferred Items (Outside V1+Local AI Scope):** Remote telemetry/dashboards and cloud auto-updater endpoints are excluded by design (privacy-first 100% local execution).

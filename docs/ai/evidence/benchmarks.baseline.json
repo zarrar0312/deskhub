@@ -1,0 +1,11 @@
+{
+  "capturedAt": "2026-12-15T19:16:00+05:30",
+  "machine": "Windows 11, Intel i5-12500H, 15.70 GiB RAM, Intel Iris Xe 2.0 GiB",
+  "chatModel": "qwen3:4b-instruct-2507-q4_K_M",
+  "visionModel": "qwen3-vl:2b-instruct",
+  "decodeTokPerSec": 11.18,
+  "kvPer1kTokensMiB": 97.7,
+  "toolCallAccuracy30": 0.967,
+  "whisperRtf": 0.315,
+  "whisperTranscribeMsFor5sAudio": 1583
+}

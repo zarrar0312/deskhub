@@ -1,0 +1,49 @@
+[
+  { "prompt": "What time is it right now?", "expected": ["get_time"] },
+  { "prompt": "Check current time in UTC.", "expected": ["get_time"] },
+  { "prompt": "What is today's date?", "expected": ["get_time"] },
+  { "prompt": "What day of the week is today?", "expected": ["get_time"] },
+  { "prompt": "Tell me the time in Asia/Tokyo timezone.", "expected": ["get_time"] },
+
+  { "prompt": "Calculate 2450 * 0.18", "expected": ["calculate"] },
+  { "prompt": "What is (12 + 8) * 3?", "expected": ["calculate"] },
+  { "prompt": "Compute sqrt(256) + 14.", "expected": ["calculate"] },
+  { "prompt": "Evaluate 999 / 27.", "expected": ["calculate"] },
+  { "prompt": "What is 15 + 27?", "expected": ["calculate"] },
+
+  { "prompt": "Summarize what I just copied on my clipboard.", "expected": ["clipboard_read"] },
+  { "prompt": "Check my clipboard text.", "expected": ["clipboard_read"] },
+  { "prompt": "Explain the snippet in my clipboard.", "expected": ["clipboard_read"] },
+  { "prompt": "What did I just copied to the paste buffer?", "expected": ["clipboard_read"] },
+
+  { "prompt": "Which chat tabs do I have open in Desk Hub right now?", "expected": ["list_open_chats"] },
+  { "prompt": "List all open chats in Desk Hub.", "expected": ["list_open_chats"] },
+  { "prompt": "Which platforms are open right now?", "expected": ["list_open_chats"] },
+  { "prompt": "Show active tabs in Desk Hub.", "expected": ["list_open_chats"] },
+
+  { "prompt": "Summarize my latest capture from the Library.", "expected": ["read_capture"] },
+  { "prompt": "Open library capture cap-42.", "expected": ["read_capture"] },
+  { "prompt": "Read the last capture I saved.", "expected": ["read_capture"] },
+  { "prompt": "What is inside my captured chat?", "expected": ["read_capture"] },
+
+  { "prompt": "Show my recent downloads in Desk Hub.", "expected": ["list_downloads"] },
+  { "prompt": "List my downloaded files.", "expected": ["list_downloads"] },
+  { "prompt": "Which files downloaded today?", "expected": ["list_downloads"] },
+  { "prompt": "Check my Library downloads.", "expected": ["list_downloads"] },
+
+  { "prompt": "What do you remember about my coding preferences?", "expected": ["search_ltm"] },
+  { "prompt": "Did I tell you my favourite editor?", "expected": ["search_ltm"] },
+  { "prompt": "Recall my saved memory about Python.", "expected": ["search_ltm"] },
+  { "prompt": "What do you know about me from memory?", "expected": ["search_ltm"] },
+
+  { "prompt": "Explain what a hash map is in computer science.", "expected": [] },
+  { "prompt": "Write a haiku about rain on a window.", "expected": [] },
+  { "prompt": "What is the time complexity of binary search?", "expected": [] },
+  { "prompt": "How much RAM memory does Electron usually use?", "expected": [] },
+  { "prompt": "Draft a polite thank-you email for an interview.", "expected": [] },
+  { "prompt": "Compare SQLite and Postgres for local desktop apps.", "expected": [] },
+  { "prompt": "Give me 3 healthy breakfast ideas.", "expected": [] },
+  { "prompt": "Why does HTTP use status code 404?", "expected": [] },
+  { "prompt": "Translate 'Good morning' into French.", "expected": [] },
+  { "prompt": "Review why dependency injection makes unit testing easier.", "expected": [] }
+]

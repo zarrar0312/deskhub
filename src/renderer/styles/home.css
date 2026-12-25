@@ -1,0 +1,69 @@
+/* Home screen and platform boxes (Box 1 2.4). */
+
+.home { padding: var(--space-6); }
+.home-title { margin: 0; font-size: var(--size-title); line-height: var(--line-title); font-weight: 600; }
+.home-subtitle { margin: 0 0 var(--space-5); font-size: var(--size-body); }
+
+.hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.open-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--space-4); }
+.chip {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  transition: background var(--transition);
+}
+.chip:hover { background: var(--surface-hover); }
+
+.platform-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-4);
+}
+.platform-card {
+  height: 112px;
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  grid-template-rows: auto auto 1fr;
+  column-gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-3);
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  transition: background var(--transition), border-color var(--transition);
+}
+.platform-card:hover { border-color: var(--border-strong); }
+.platform-card:active { background: var(--surface-active); }
+.monogram {
+  grid-row: 1 / span 2;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-card);
+  background: var(--surface-active);
+  font-size: 16px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.card-name { font-size: var(--size-subtitle); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-host { font-size: var(--size-caption); line-height: var(--line-caption); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-state { grid-column: 1 / span 2; align-self: end; font-size: var(--size-caption); line-height: var(--line-caption); }
+
+.policy { padding: var(--space-6); max-width: 720px; user-select: text; }

@@ -1,0 +1,24 @@
+/* Dialogs, toasts, banners and error views (Box 1 2.8, 2.9.4 and file 07). */
+
+.scrim { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.dialog { width: 420px; max-width: calc(100% - 32px); padding: var(--space-5); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-dialog); }
+.dialog-title { margin: 0 0 var(--space-2); font-size: 16px; font-weight: 600; }
+.dialog-body { margin: 0 0 var(--space-4); user-select: text; }
+.dialog-input { width: 100%; margin-bottom: var(--space-4); }
+.dialog-buttons { display: flex; justify-content: flex-end; gap: var(--space-2); }
+
+.toast-host { position: absolute; right: var(--space-4); bottom: var(--space-4); width: 320px; display: flex; flex-direction: column; gap: var(--space-2); z-index: 40; }
+.toast-host.in-strip { bottom: auto; top: 4px; right: var(--space-2); }
+.toast { display: flex; align-items: center; gap: var(--space-3); min-height: 32px; padding: 4px var(--space-3); background: var(--surface-active); border: 1px solid var(--border-strong); border-radius: var(--radius-card); font-size: var(--size-caption); line-height: var(--line-caption); }
+.toast-text { flex: 1; }
+.toast-action { text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+
+.banner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) var(--space-4); background: var(--surface); border-bottom: 1px solid var(--border); }
+.banner-text { display: flex; flex-direction: column; gap: 2px; }
+.banner-actions { display: flex; gap: var(--space-2); flex: none; }
+
+.error-view { max-width: 460px; padding: var(--space-5); display: flex; flex-direction: column; align-items: center; gap: var(--space-3); text-align: center; }
+.error-title { margin: 0; font-size: var(--size-subtitle); font-weight: 600; }
+.error-body { margin: 0; color: var(--text-muted); user-select: text; }
+.error-actions { display: flex; gap: var(--space-2); }
+.error-code { margin: var(--space-2) 0 0; font-size: var(--size-caption); line-height: var(--line-caption); }

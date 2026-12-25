@@ -1,0 +1,30 @@
+# Dependencies and local toolchains
+node_modules/
+tools/
+
+# Build outputs and packaging installers
+dist/
+release/
+coverage/
+.vite/
+
+# Local caches, logs, and runtime user/dev data
+.cache/
+dev-data/
+checkpoints/
+*.log
+*.tmp
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.bak
+
+# Environment files and local secrets
+.env
+.env.*
+!.env.example
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,101 @@
+{
+  "name": "deskhub",
+  "productName": "Deskhub",
+  "version": "0.1.0",
+  "description": "Deskhub: one calm window for your AI platforms.",
+  "author": "Deskhub",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "src/main/main.js",
+  "engines": {
+    "node": "26.13.0"
+  },
+  "scripts": {
+    "dev:renderer": "vite",
+    "build:renderer": "vite build",
+    "dev": "vite build && electron .",
+    "test": "vitest run",
+    "dist": "vite build && electron-builder --win"
+  },
+  "dependencies": {
+    "@clipkit/editor": "1.2.0",
+    "@clipkit/protocol": "1.4.0",
+    "@clipkit/runtime": "1.5.2",
+    "@ricky0123/vad-web": "0.0.31",
+    "@supabase/supabase-js": "2.120.0",
+    "@tiptap/core": "3.35.1",
+    "@tiptap/pm": "3.35.1",
+    "@tiptap/react": "3.35.1",
+    "@tiptap/starter-kit": "3.35.1",
+    "@xterm/xterm": "6.0.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "dompurify": "3.5.1",
+    "fastify": "5.12.9",
+    "highlight.js": "11.13.0",
+    "markdown-it": "15.1.0",
+    "monaco-editor": "0.58.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-filerobot-image-editor": "5.0.0-beta.159",
+    "react-konva": "19.2.3",
+    "styled-components": "6.1.19",
+    "tiptap-markdown": "0.9.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@vitejs/plugin-react": "6.2.1",
+    "dependency-cruiser": "18.9.1",
+    "electron": "45.2.3",
+    "electron-builder": "26.18.1",
+    "vite": "8.3.6",
+    "vitest": "5.1.0"
+  },
+  "build": {
+    "appId": "com.deskhub.app",
+    "productName": "Deskhub",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "src/ai/**/*",
+      "src/main/**/*",
+      "src/preload/**/*",
+      "src/shared/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Deskhub-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "Deskhub-Portable-${version}.exe"
+    }
+  }
+}

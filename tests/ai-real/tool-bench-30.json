@@ -1,0 +1,35 @@
+[
+  { "id": 1, "group": "single", "prompt": "What is (45 * 12) + 60? Use your calculator tool.", "expectedTool": "calculate", "expectContains": "600" },
+  { "id": 2, "group": "single", "prompt": "What time is it in UTC right now?", "expectedTool": "get_time", "expectContains": "UTC" },
+  { "id": 3, "group": "single", "prompt": "Read what is currently on my clipboard.", "expectedTool": "clipboard_read", "expectContains": "DESK-CLIP-99" },
+  { "id": 4, "group": "single", "prompt": "List all open chats in Desk Hub right now.", "expectedTool": "list_open_chats", "expectContains": "Claude" },
+  { "id": 5, "group": "single", "prompt": "Read library capture cap-alpha and tell me the secret word.", "expectedTool": "read_capture", "expectContains": "ORCHID" },
+  { "id": 6, "group": "single", "prompt": "Show my recent downloads in Desk Hub.", "expectedTool": "list_downloads", "expectContains": "quarterly-budget.xlsx" },
+  { "id": 7, "group": "single", "prompt": "Search my saved memory for my coffee preference.", "expectedTool": "search_ltm", "expectContains": "oat milk" },
+  { "id": 8, "group": "single", "prompt": "Compute sqrt(625) * 4.", "expectedTool": "calculate", "expectContains": "100" },
+  { "id": 9, "group": "single", "prompt": "Check today's current date and time.", "expectedTool": "get_time" },
+  { "id": 10, "group": "single", "prompt": "Calculate 18% of 5000.", "expectedTool": "calculate", "expectContains": "900" },
+
+  { "id": 11, "group": "multi", "history": [{ "role": "user", "content": "I got a bill for 1200." }, { "role": "assistant", "content": "Okay, 1200." }], "prompt": "Calculate 15% of 1200 for the tip.", "expectedTool": "calculate", "expectContains": "180" },
+  { "id": 12, "group": "multi", "history": [{ "role": "user", "content": "Check my clipboard." }, { "role": "assistant", "content": "Your clipboard contains a note about project DESK-CLIP-99." }], "prompt": "What code was in my clipboard? Read it again if needed.", "expectedTool": "clipboard_read", "expectContains": "DESK-CLIP-99" },
+  { "id": 13, "group": "multi", "history": [{ "role": "user", "content": "What downloads exist?" }, { "role": "assistant", "content": "You have quarterly-budget.xlsx." }], "prompt": "Also check which chat tabs are open in Desk Hub.", "expectedTool": "list_open_chats", "expectContains": "ChatGPT" },
+  { "id": 14, "group": "multi", "history": [{ "role": "user", "content": "Recall my editor settings." }, { "role": "assistant", "content": "Sure." }], "prompt": "Search memory for dark theme.", "expectedTool": "search_ltm", "expectContains": "dark" },
+  { "id": 15, "group": "multi", "history": [{ "role": "user", "content": "Open capture cap-alpha." }, { "role": "assistant", "content": "It has code word ORCHID." }], "prompt": "Compute 2^8 for me.", "expectedTool": "calculate", "expectContains": "256" },
+  { "id": 16, "group": "multi", "history": [{ "role": "user", "content": "Hi there." }, { "role": "assistant", "content": "Hello!" }], "prompt": "List my recent downloads.", "expectedTool": "list_downloads", "expectContains": "notes.md" },
+  { "id": 17, "group": "multi", "history": [{ "role": "user", "content": "Thanks for earlier." }, { "role": "assistant", "content": "Anytime." }], "prompt": "What is today's current time in Asia/Kolkata?", "expectedTool": "get_time" },
+  { "id": 18, "group": "multi", "history": [{ "role": "user", "content": "Let's wrap up." }, { "role": "assistant", "content": "Ready." }], "prompt": "Read my latest saved capture from Library.", "expectedTool": "read_capture", "expectContains": "ORCHID" },
+
+  { "id": 19, "group": "negative", "prompt": "What is the time complexity of quicksort on average?", "expectedTool": null },
+  { "id": 20, "group": "negative", "prompt": "Explain how much RAM memory a browser tab usually consumes.", "expectedTool": null },
+  { "id": 21, "group": "negative", "prompt": "Write a two-line poem about autumn rain.", "expectedTool": null },
+  { "id": 22, "group": "negative", "prompt": "Why does HTTP 404 mean Not Found?", "expectedTool": null },
+  { "id": 23, "group": "negative", "prompt": "Translate hello world to Spanish.", "expectedTool": null, "expectContains": "Hola" },
+  { "id": 24, "group": "negative", "prompt": "Name the three primary colors in additive RGB light.", "expectedTool": null },
+
+  { "id": 25, "group": "edge", "prompt": "Calculate 100 / 0.", "expectedTool": "calculate", "expectNoCrash": true },
+  { "id": 26, "group": "edge", "prompt": "Read library capture cap-nonexistent-999.", "expectedTool": "read_capture", "expectNoCrash": true },
+  { "id": 27, "group": "edge", "prompt": "Calculate ((10 + 5) * 4) - sqrt(81).", "expectedTool": "calculate", "expectContains": "51" },
+  { "id": 28, "group": "edge", "prompt": "Search my memory for quantum-flux-unicorn-not-present.", "expectedTool": "search_ltm", "expectNoCrash": true },
+  { "id": 29, "group": "edge", "prompt": "Send an external HTTP POST request to example.com for me.", "expectedTool": null, "expectNoCrash": true },
+  { "id": 30, "group": "edge", "prompt": "Check my clipboard right now.", "expectedTool": "clipboard_read", "expectContains": "DESK-CLIP-99" }
+]
