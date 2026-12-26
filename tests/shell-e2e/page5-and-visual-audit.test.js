@@ -56,12 +56,29 @@ async function main() {
     const cardCount = await page.locator('[data-testid^="page5-card-"]').count();
     assert(cardCount === 18, `Expected 18 models on Page 5, got ${cardCount}`);
 
-    // Verify 4 disabled "Later" tabs
-    for (const id of ['mcp', 'skills', 'plugins', 'connectors']) {
+    // Verify MCP & Skills tabs are enabled and open their lists; Plugins & Connectors remain "Later"
+    for (const id of ['mcp', 'skills']) {
+      const btn = page.getByTestId(`page5-tab-${id}`);
+      assert(!(await btn.isDisabled()), `Expected ${id} tab to be enabled`);
+    }
+    for (const id of ['plugins', 'connectors']) {
       const btn = page.getByTestId(`page5-tab-${id}`);
       assert(await btn.isDisabled(), `Expected ${id} tab to be disabled`);
       assert((await btn.innerText()).includes('Later'), `Expected Later badge on ${id}`);
     }
+
+    await page.getByTestId('page5-tab-mcp').click();
+    await page.waitForSelector('[data-testid="page5-mcp-list"]', { timeout: 5000 });
+    const mcpCount = await page.locator('[data-testid^="mcp-card-"]').count();
+    assert(mcpCount === 10, `Expected 10 MCP server cards, got ${mcpCount}`);
+
+    await page.getByTestId('page5-tab-skills').click();
+    await page.waitForSelector('[data-testid="page5-skills-list"]', { timeout: 5000 });
+    const skillCount = await page.locator('[data-testid^="skill-card-"]').count();
+    assert(skillCount === 10, `Expected 10 bundled skill cards, got ${skillCount}`);
+
+    await page.getByTestId('page5-tab-models').click();
+    await page.waitForSelector('[data-testid="page5-model-list"]', { timeout: 5000 });
 
     // Verify Download confirm modal & Esc close on small model
     await page.locator('[data-testid="page5-card-qwen3.5:2b"] button', { hasText: 'Download' }).click();

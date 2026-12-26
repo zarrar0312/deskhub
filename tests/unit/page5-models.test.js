@@ -1,7 +1,7 @@
 // Tests P5-01..09 & 05-model-download-fix STEP 2:
 // Real NDJSON async-generator pull stream tests, multi-digest progress (GB & %), states, errors, stall, cancel.
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -451,7 +451,9 @@ describe('04-page5-ai-models & 05-model-download-fix STEP 2', () => {
     });
 
     await svc.startDownload('unknown-size:test');
-    await new Promise((r) => setTimeout(r, 120));
+    await vi.waitFor(() => {
+      expect(emitted.at(-1)?.status).toBe('installed');
+    }, { timeout: 2000 });
 
     const badZeroHundred = emitted.filter((s) => s.completedGB === '0.00' && s.totalGB === '0.00' && s.percent === 100);
     expect(badZeroHundred).toEqual([]);

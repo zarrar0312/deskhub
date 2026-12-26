@@ -23,6 +23,8 @@ function createGatewayService({
   onPersistModelsDir = null,
   providers = {},
   pipelineHooks = {},
+  mcpManager = null,
+  skillsManager = null,
 } = {}) {
   assertLoopbackHost(host);
   const paths = ensureAiTree({ aiRoot, modelsRoot });
@@ -51,6 +53,8 @@ function createGatewayService({
     modelManager: ownedModelManager,
     providers: mergedProviders,
     pipelineHooks,
+    mcpManager,
+    skillsManager,
   });
 
   let runningAddress = null;

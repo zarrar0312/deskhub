@@ -30,6 +30,8 @@ function buildFastifyGateway({
   modelManager = null,
   providers = {},
   pipelineHooks = {},
+  mcpManager = null,
+  skillsManager = null,
 } = {}) {
   assertLoopbackHost(host);
   if (!bearerToken) throw new Error('Gateway requires a non-empty per-run bearer token.');
@@ -53,6 +55,8 @@ function buildFastifyGateway({
     modelManager,
     providers,
     hooks: pipelineHooks,
+    mcpManager,
+    skillsManager,
     getCatalog: () => loadCatalog(engine.supervisor ? { aiRoot: engine.supervisor.paths.root, modelsRoot: engine.supervisor.paths.modelsDir } : {}),
   });
 

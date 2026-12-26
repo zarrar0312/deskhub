@@ -225,6 +225,8 @@ function start() {
       library,
       aiBrowser,
       emit,
+      dialog,
+      getWindow: () => mainWindow,
       isPackaged: app.isPackaged,
     });
 

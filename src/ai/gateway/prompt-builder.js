@@ -58,12 +58,35 @@ function buildAttachmentBlock(attachments = []) {
   return { role: 'system', content: lines.join('\n') };
 }
 
+function buildSkillsBlock(skillSummaries = [], loadedSkills = []) {
+  const hasSummaries = Array.isArray(skillSummaries) && skillSummaries.length > 0;
+  const hasLoaded = Array.isArray(loadedSkills) && loadedSkills.length > 0;
+  if (!hasSummaries && !hasLoaded) return null;
+  const lines = [];
+  if (hasSummaries) {
+    lines.push('Enabled skills (name and description only):');
+    for (const s of skillSummaries) {
+      lines.push(`- ${s.name}: ${s.description}`);
+    }
+  }
+  if (hasLoaded) {
+    lines.push('');
+    lines.push('Loaded skill instructions for this task:');
+    for (const s of loadedSkills) {
+      lines.push(`### ${s.name}\n${s.content}`);
+    }
+  }
+  return { role: 'system', content: lines.join('\n').trim() };
+}
+
 function buildSixBlockMessages({
   systemPrompt = SYSTEM_CHAT_PROMPT,
   selectedTools = [],
   recalledNotes = [],
   messages = [],
   attachments = [],
+  skillSummaries = [],
+  loadedSkills = [],
 } = {}) {
   const blocks = [];
 
@@ -73,6 +96,9 @@ function buildSixBlockMessages({
   // Block 2: deterministic sorted tool definitions & examples
   const toolBlock = buildToolGuideBlock(selectedTools);
   if (toolBlock) blocks.push(toolBlock);
+
+  const skillsBlock = buildSkillsBlock(skillSummaries, loadedSkills);
+  if (skillsBlock) blocks.push(skillsBlock);
 
   // Block 3: local memory snippets (BM25)
   const memBlock = buildMemoryBlock(recalledNotes);

@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "source": "https://github.com/anthropics/skills",
+  "excludedByLicensePolicy": ["docx", "pdf", "pptx", "xlsx"],
+  "skills": [
+    {
+      "name": "skill-creator",
+      "title": "Skill Creator",
+      "description": "Guide for designing, structuring, and validating clean SKILL.md agent skills.",
+      "licence": "Apache-2.0",
+      "assumesCloudTools": false,
+      "skillMd": "---\nname: skill-creator\ndescription: Guide for designing, structuring, and validating clean SKILL.md agent skills.\n---\n# Skill Creator\n- Keep SKILL.md concise (under 500 lines) with YAML `name` and `description` frontmatter.\n- Put reusable scripts or references in separate subfolders.\n- Validate instructions for clarity and zero hidden side effects."
+    },
+    {
+      "name": "frontend-design",
+      "title": "Frontend Design",
+      "description": "Create clean, intentional production UI layouts, typography, and accessible components.",
+      "licence": "Apache-2.0",
+      "assumesCloudTools": false,
+      "skillMd": "---\nname: frontend-design\ndescription: Create clean, intentional production UI layouts, typography, and accessible components.\n---\n# Frontend Design\n- Prefer restrained color palettes, clear spacing scales (4px grid), and high contrast (>= 4.5:1).\n- Design explicit default, hover, focus, disabled, loading, empty, and error states.\n- Avoid generic decorative clutter or unnecessary gradients."
+    },
+    {
+      "name": "webapp-testing",
+      "title": "Webapp Testing",
+      "description": "Verify web apps systematically with reproducible flows, console checks, and edge-case tests.",
+      "licence": "Apache-2.0",
+      "assumesCloudTools": true,
+      "note": "Full browser automation requires the Playwright MCP server.",
+      "skillMd": "---\nname: webapp-testing\ndescription: Verify web apps systematically with reproducible flows, console checks, and edge-case tests.\n---\n# Webapp Testing\n- Reproduce the flow first, inspect console and network failures, and assert visible DOM states.\n- Verify keyboard navigation, Escape handling, and narrow/wide viewports."
+    },
+    {
+      "name": "canvas-design",
+      "title": "Canvas Design",
+      "description": "Compose structured visual posters, diagrams, and clean typographic layouts.",
+      "licence": "Apache-2.0",
+      "assumesCloudTools": false,
+      "skillMd": "---\nname: canvas-design\ndescription: Compose structured visual posters, diagrams, and clean typographic layouts.\n---\n# Canvas Design\n- Establish strong hierarchy, generous negative space, and aligned grids.\n- Keep text brief and scannable with balanced visual contrast."
+    },
+    {
+      "name": "theme-factory",
+      "title": "Theme Factory",
+      "description": "Build cohesive light and dark design token themes with accessible contrast.",
+      "licence": "Apache-2.0",
+      "assumesCloudTools": false,
+      "skillMd": "---\nname: theme-factory\ndescription: Build cohesive light and dark design token themes with accessible contrast.\n---\n# Theme Factory\n- Define semantic surface, text, border, and accent tokens for both light and dark modes.\n- Verify >= 4.5:1 text contrast on every surface pairing."
+    },
+    {
+      "name": "brand-guidelines",
+      "title": "Brand Guidelines",
+      "description": "Apply consistent brand colors, typography, and tone across documents and interfaces.",
+      "licence": "Apache-2.0",
+      "assumesCloudTools": false,
+      "skillMd": "---\nname: brand-guidelines\ndescription: Apply consistent brand colors, typography, and tone across documents and interfaces.\n---\n# Brand Guidelines\n- Keep voice calm, direct, and consistent.\n- Enforce primary/secondary palette tokens and typographic hierarchy."
+    },
+    {
+      "name": "mcp-builder",
+      "title": "MCP Builder",
+      "description": "Design safe Model Context Protocol servers with validated schemas and clean error handling.",
+      "licence": "Apache-2.0",
+      "assumesCloudTools": false,
+      "skillMd": "---\nname: mcp-builder\ndescription: Design safe Model Context Protocol servers with validated schemas and clean error handling.\n---\n# MCP Builder\n- Define strict JSON Schemas for tool inputs.\n- Separate read-only tools from mutating tools and return clear actionable error messages."
+    },
+    {
+      "name": "internal-comms",
+      "title": "Internal Comms",
+      "description": "Draft clear status updates, incident summaries, and internal team announcements.",
+      "licence": "Apache-2.0",
+      "assumesCloudTools": false,
+      "skillMd": "---\nname: internal-comms\ndescription: Draft clear status updates, incident summaries, and internal team announcements.\n---\n# Internal Comms\n- Lead with outcome, impact, and next steps.\n- Use short bullets and plain language."
+    },
+    {
+      "name": "web-artifacts-builder",
+      "title": "Web Artifacts Builder",
+      "description": "Structure self-contained HTML/CSS/React interactive prototypes cleanly.",
+      "licence": "Apache-2.0",
+      "assumesCloudTools": true,
+      "note": "Multi-file scaffolding benefits from Filesystem MCP.",
+      "skillMd": "---\nname: web-artifacts-builder\ndescription: Structure self-contained HTML/CSS/React interactive prototypes cleanly.\n---\n# Web Artifacts Builder\n- Keep components modular, accessible, and responsive.\n- Avoid external runtime dependencies when self-contained output is needed."
+    },
+    {
+      "name": "doc-coauthoring",
+      "title": "Doc Co-Authoring",
+      "description": "Structured 3-stage workflow for drafting specs, PRDs, RFCs, and technical docs.",
+      "licence": "Apache-2.0",
+      "assumesCloudTools": false,
+      "skillMd": "---\nname: doc-coauthoring\ndescription: Structured 3-stage workflow for drafting specs, PRDs, RFCs, and technical docs.\n---\n# Doc Co-Authoring\n1. Gather context and constraints first.\n2. Draft section by section with explicit trade-offs.\n3. Review from a fresh reader's perspective to remove blind spots."
+    }
+  ]
+}

@@ -13,6 +13,8 @@ const { createTtsService } = require('../speech/tts');
 const { createWorkService } = require('../work');
 const { createChatModelDiscovery } = require('../models/chat-discovery');
 const { createPage5ModelService } = require('../models/page5-service');
+const { createMcpManager } = require('../mcp/manager');
+const { createSkillsManager } = require('../skills/manager');
 const { registerWorkAndDataHandlers } = require('./ipc-work-and-data');
 
 const IDLE_UNLOAD_MS = 10 * 60 * 1000;
@@ -26,6 +28,8 @@ function createAiBridge({
   library = null,
   aiBrowser = null,
   emit = null,
+  dialog = null,
+  getWindow = null,
   isPackaged = false,
 } = {}) {
   let service = null;
@@ -33,8 +37,30 @@ function createAiBridge({
   let sttService = null;
   let ttsService = null;
   let workService = null;
+  let mcpManager = null;
+  let skillsManager = null;
   let idleTimer = null;
   const activeRuns = new Map(); // requestId -> AbortController
+
+  function getResolvedUserDataDir() {
+    if (userDataDir) return userDataDir;
+    if (root) return path.join(root, 'app-internal');
+    return path.join(resolveAiRoot() || os.tmpdir(), 'data');
+  }
+
+  function getMcpManager() {
+    if (!mcpManager) {
+      mcpManager = createMcpManager({ userDataDir: getResolvedUserDataDir(), emit });
+    }
+    return mcpManager;
+  }
+
+  function getSkillsManager() {
+    if (!skillsManager) {
+      skillsManager = createSkillsManager({ userDataDir: getResolvedUserDataDir(), logger, emit });
+    }
+    return skillsManager;
+  }
 
   function touchActivity() {
     if (idleTimer) clearTimeout(idleTimer);
@@ -131,6 +157,25 @@ function createAiBridge({
         aiRoot: resolveAiRoot(),
         port: !isPackaged && process.env.DESKHUB_ROOT_OVERRIDE ? 0 : null,
         providers: buildProviders(),
+        mcpManager: getMcpManager(),
+        skillsManager: getSkillsManager(),
+        pipelineHooks: {
+          onConfirmTool: async ({ tool, arguments: args }) => {
+            if (!dialog || typeof dialog.showMessageBox !== 'function') return false;
+            const win = typeof getWindow === 'function' ? getWindow() : null;
+            const res = await dialog.showMessageBox(win || undefined, {
+              type: 'question',
+              buttons: ['Allow', 'Deny'],
+              defaultId: 1,
+              cancelId: 1,
+              title: 'Approve tool action',
+              message: `Allow ${tool?.name || 'this tool'} to run?`,
+              detail: `Arguments: ${JSON.stringify(args || {}).slice(0, 300)}`,
+              noLink: true,
+            });
+            return res.response === 0;
+          },
+        },
       });
       await gw.start();
       service = gw;
@@ -155,6 +200,9 @@ function createAiBridge({
       try { ac.abort(); } catch {}
     }
     activeRuns.clear();
+    if (mcpManager) {
+      await mcpManager.stopAll().catch(() => {});
+    }
     if (service) {
       const s = service;
       service = null;
@@ -360,6 +408,106 @@ function createAiBridge({
       const svc = await getPage5();
       const res = await svc.removeModel(tag);
       return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', error: res.error };
+    });
+
+    // 06 — MCP Servers & Per-Project Tool Picker
+    handle('ai:mcpList', async () => ok({ servers: getMcpManager().listServersState() }));
+
+    handle('ai:mcpInstall', async (payload = {}) => {
+      const res = await getMcpManager().installServer(payload.id, {
+        folders: payload.folders || [],
+        enable: payload.enable !== false,
+      });
+      return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', error: res.error };
+    });
+
+    handle('ai:mcpSetEnabled', async (payload = {}) => {
+      const res = await getMcpManager().setEnabled(payload.id, Boolean(payload.enabled));
+      return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', error: res.error };
+    });
+
+    handle('ai:mcpSetFolders', async (payload = {}) => {
+      const res = await getMcpManager().setFolders(payload.id, payload.folders || []);
+      return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', error: res.error };
+    });
+
+    handle('ai:mcpDelete', async (id) => ok(await getMcpManager().deleteServer(id)));
+
+    handle('ai:mcpPickFolder', async () => {
+      if (!dialog || typeof dialog.showOpenDialog !== 'function') return ok({ canceled: true, paths: [] });
+      const win = typeof getWindow === 'function' ? getWindow() : null;
+      const res = await dialog.showOpenDialog(win || undefined, {
+        properties: ['openDirectory'],
+        title: 'Choose folder for MCP server access',
+      });
+      return ok({ canceled: res.canceled, paths: res.filePaths || [] });
+    });
+
+    handle('ai:toolPickerState', async (payload = {}) => {
+      const st = getMcpManager().getToolPickerState(payload.projectId || 'default', payload.modelTag || '', payload.capabilities || null);
+      return ok(st);
+    });
+
+    handle('ai:toolPickerSet', async (payload = {}) => {
+      const res = getMcpManager().setProjectToolSelection(
+        payload.projectId || 'default',
+        payload.selectedTools || [],
+        payload.modelTag || '',
+        payload.capabilities || null,
+      );
+      return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', error: res.error, overCap: res.overCap, cap: res.cap };
+    });
+
+    // 07 — Skills Manager & Per-Project Skill Picker
+    handle('ai:skillsList', async () => ok({ skills: getSkillsManager().listSkillsState() }));
+
+    handle('ai:skillsPreview', async (payload = {}) => {
+      const mgr = getSkillsManager();
+      const res = payload.sourcePath
+        ? mgr.previewLocalSource(payload.sourcePath)
+        : mgr.previewCatalogSkill(payload.name);
+      return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', error: res.error };
+    });
+
+    handle('ai:skillsInstallCatalog', async (payload = {}) => {
+      const res = getSkillsManager().installFromCatalog(payload.name, { enable: payload.enable !== false });
+      return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', error: res.error };
+    });
+
+    handle('ai:skillsInstallLocal', async (payload = {}) => {
+      const res = getSkillsManager().installFromLocal(payload.sourcePath, { enable: payload.enable !== false });
+      return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', error: res.error };
+    });
+
+    handle('ai:skillsPickLocal', async () => {
+      if (!dialog || typeof dialog.showOpenDialog !== 'function') return ok({ canceled: true, paths: [] });
+      const win = typeof getWindow === 'function' ? getWindow() : null;
+      const res = await dialog.showOpenDialog(win || undefined, {
+        properties: ['openFile', 'openDirectory'],
+        filters: [{ name: 'Skill Zip', extensions: ['zip'] }],
+        title: 'Choose a Skill folder or .zip archive',
+      });
+      return ok({ canceled: res.canceled, paths: res.filePaths || [] });
+    });
+
+    handle('ai:skillsSetEnabled', async (payload = {}) => {
+      const res = getSkillsManager().setEnabled(payload.name, Boolean(payload.enabled));
+      return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', error: res.error };
+    });
+
+    handle('ai:skillsDelete', async (name) => ok(getSkillsManager().deleteSkill(name)));
+
+    handle('ai:skillPickerState', async (payload = {}) => {
+      return ok(getSkillsManager().getSkillPickerState(payload.projectId || 'default', payload.modelTag || ''));
+    });
+
+    handle('ai:skillPickerSet', async (payload = {}) => {
+      const res = getSkillsManager().setProjectSkillSelection(
+        payload.projectId || 'default',
+        payload.selectedSkills || [],
+        payload.modelTag || '',
+      );
+      return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', error: res.error, overCap: res.overCap, cap: res.cap };
     });
 
     handle('ai:modelsPull', async (idOrTag) => {

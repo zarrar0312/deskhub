@@ -54,6 +54,11 @@ export default function AiChatPage({ onSwitchMode, initialMode = 'chat' }) {
     try { return localStorage.getItem('deskhub.lastModelTag') || ''; } catch { return ''; }
   });
   const [ramLabel, setRamLabel] = useState('AI models: 0 GB');
+  const [toolPicker, setToolPicker] = useState({ cap: 4, supportsTools: true, disabledReason: '', selectedCount: 0, selectedTools: [], overCap: false, excessCount: 0, groups: [] });
+  const [skillPicker, setSkillPicker] = useState({ cap: 3, selectedCount: 0, selectedSkills: [], skills: [] });
+  const [toolMenuOpen, setToolMenuOpen] = useState(false);
+  const [skillMenuOpen, setSkillMenuOpen] = useState(false);
+  const [overCapModal, setOverCapModal] = useState(null); // { nextTag, cap, selectedTools, groups }
   const bottomRef = useRef(null);
   const browserSlotRef = useRef(null);
   const streamBufRef = useRef('');
@@ -115,6 +120,32 @@ export default function AiChatPage({ onSwitchMode, initialMode = 'chat' }) {
     const ramTimer = setInterval(refreshRamStats, 3000);
     return () => clearInterval(ramTimer);
   }, []);
+
+  const refreshPickers = async (convIdOverride = null, modelOverride = null) => {
+    const pid = convIdOverride || activeConvId || 'default';
+    const modelTag = modelOverride !== null ? modelOverride : selectedModel;
+    const modelMeta = chatModels.find((m) => m.tag === modelTag);
+    const caps = modelMeta?.capabilities || null;
+    try {
+      const [tp, sp] = await Promise.all([
+        window.deskhub.ai.toolPickerState?.({ projectId: pid, modelTag, capabilities: caps }),
+        window.deskhub.ai.skillPickerState?.({ projectId: pid, modelTag }),
+      ]);
+      if (tp && tp.ok) setToolPicker(tp.data);
+      if (sp && sp.ok) setSkillPicker(sp.data);
+    } catch {}
+  };
+
+  useEffect(() => {
+    refreshPickers();
+  }, [activeConvId, selectedModel, chatModels.length]);
+
+  useEffect(() => {
+    const off = window.deskhub.events.onAiStream?.((ev) => {
+      if (ev && (ev.kind === 'mcpState' || ev.kind === 'skillsState')) refreshPickers();
+    });
+    return () => { if (typeof off === 'function') off(); };
+  }, [activeConvId, selectedModel]);
 
   useEffect(() => {
     const off = window.deskhub.events.onAiBrowserState?.((st) => {
@@ -278,6 +309,7 @@ export default function AiChatPage({ onSwitchMode, initialMode = 'chat' }) {
     const hasImages = historyList.some((m) => Array.isArray(m.images) && m.images.length > 0);
     const res = await window.deskhub.ai.chatStart({
       conversationId: convId,
+      projectId: convId || 'default',
       model: selectedModel || (hasImages ? 'vision-default' : 'chat-default'),
       effort,
       ltmEnabled,
@@ -684,34 +716,171 @@ export default function AiChatPage({ onSwitchMode, initialMode = 'chat' }) {
                   <button type="button" className="button primary" onClick={handleSend} disabled={!input.trim() && pendingImages.length === 0 && attachedTexts.length === 0}>Send</button>
                 )}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
-                <select
-                  className="ai-model-picker"
-                  data-testid="chat-model-picker"
-                  aria-label="Chat model"
-                  disabled={Boolean(streamingReqId) || chatModels.length === 0}
-                  value={selectedModel}
-                  onFocus={() => refreshChatModels()}
-                  onChange={async (e) => {
-                    const nextTag = e.target.value;
-                    setSelectedModel(nextTag);
-                    setActiveModelLabel(nextTag);
-                    try { localStorage.setItem('deskhub.lastModelTag', nextTag); } catch {}
-                    if (activeConvId) {
-                      await window.deskhub.ai.conversationSetModel?.({ id: activeConvId, modelRole: nextTag });
-                    }
-                  }}
-                >
-                  {chatModels.length === 0 ? (
-                    <option value="">No models downloaded</option>
-                  ) : (
-                    chatModels.map((m) => (
-                      <option key={m.tag} value={m.tag}>
-                        {m.tag}
-                      </option>
-                    ))
-                  )}
-                </select>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 6, gap: 8, flexWrap: 'wrap', position: 'relative' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <select
+                    className="ai-model-picker"
+                    data-testid="chat-model-picker"
+                    aria-label="Chat model"
+                    disabled={Boolean(streamingReqId) || chatModels.length === 0}
+                    value={selectedModel}
+                    onFocus={() => refreshChatModels()}
+                    onChange={async (e) => {
+                      const nextTag = e.target.value;
+                      const nextMeta = chatModels.find((m) => m.tag === nextTag);
+                      setSelectedModel(nextTag);
+                      setActiveModelLabel(nextTag);
+                      try { localStorage.setItem('deskhub.lastModelTag', nextTag); } catch {}
+                      if (activeConvId) {
+                        await window.deskhub.ai.conversationSetModel?.({ id: activeConvId, modelRole: nextTag });
+                      }
+                      const tp = await window.deskhub.ai.toolPickerState?.({
+                        projectId: activeConvId || 'default',
+                        modelTag: nextTag,
+                        capabilities: nextMeta?.capabilities || null,
+                      });
+                      if (tp && tp.ok) {
+                        setToolPicker(tp.data);
+                        if (tp.data.overCap) {
+                          setOverCapModal({
+                            nextTag,
+                            capabilities: nextMeta?.capabilities || null,
+                            cap: tp.data.cap,
+                            selectedTools: [...tp.data.selectedTools],
+                            groups: tp.data.groups,
+                          });
+                        }
+                      }
+                      refreshPickers(activeConvId || 'default', nextTag);
+                    }}
+                  >
+                    {chatModels.length === 0 ? (
+                      <option value="">No models downloaded</option>
+                    ) : (
+                      chatModels.map((m) => (
+                        <option key={m.tag} value={m.tag}>
+                          {m.tag}
+                        </option>
+                      ))
+                    )}
+                  </select>
+
+                  <button
+                    type="button"
+                    className="button"
+                    data-testid="chat-tool-picker-btn"
+                    disabled={!toolPicker.supportsTools}
+                    title={!toolPicker.supportsTools ? toolPicker.disabledReason : 'Choose active MCP tools for this chat'}
+                    onClick={() => { setSkillMenuOpen(false); setToolMenuOpen((v) => !v); refreshPickers(); }}
+                  >
+                    {toolPicker.supportsTools ? `Tools (${toolPicker.selectedCount} of ${toolPicker.cap})` : 'Tools (unsupported)'}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="button"
+                    data-testid="chat-skill-picker-btn"
+                    title="Choose active skills for this chat"
+                    onClick={() => { setToolMenuOpen(false); setSkillMenuOpen((v) => !v); refreshPickers(); }}
+                  >
+                    {`Skills (${skillPicker.selectedCount} of ${skillPicker.cap})`}
+                  </button>
+                </div>
+
+                {toolMenuOpen && (
+                  <div
+                    role="dialog"
+                    aria-label="Tool picker"
+                    data-testid="chat-tool-picker-menu"
+                    style={{ position: 'absolute', bottom: '100%', left: 0, marginBottom: 6, minWidth: 300, maxWidth: 420, maxHeight: 280, overflowY: 'auto', padding: 10, borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: '0 8px 24px rgba(0,0,0,0.2)', zIndex: 40 }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                      <strong style={{ fontSize: 12 }}>Tools ({toolPicker.selectedCount} of {toolPicker.cap})</strong>
+                      <button type="button" className="icon-button" aria-label="Close" onClick={() => setToolMenuOpen(false)}>×</button>
+                    </div>
+                    {toolPicker.groups.length === 0 ? (
+                      <p className="muted" style={{ fontSize: 12, margin: 0 }}>Enable an MCP server in AI Models &rarr; MCP servers to pick tools here.</p>
+                    ) : (
+                      toolPicker.groups.map((grp) => (
+                        <div key={grp.serverId} style={{ marginBottom: 8 }}>
+                          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>{grp.serverName}</div>
+                          {grp.tools.map((t) => {
+                            const checked = toolPicker.selectedTools.includes(t.key);
+                            const atCap = !checked && toolPicker.selectedCount >= toolPicker.cap;
+                            return (
+                              <label key={t.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '3px 0', fontSize: 12, cursor: atCap ? 'not-allowed' : 'pointer', opacity: atCap ? 0.55 : 1 }}>
+                                <span>{t.name}{t.safetyLevel === 'confirm' ? ' *' : ''}</span>
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={atCap}
+                                  onChange={async () => {
+                                    const next = checked
+                                      ? toolPicker.selectedTools.filter((k) => k !== t.key)
+                                      : [...toolPicker.selectedTools, t.key];
+                                    const modelMeta = chatModels.find((m) => m.tag === selectedModel);
+                                    const res = await window.deskhub.ai.toolPickerSet?.({
+                                      projectId: activeConvId || 'default',
+                                      selectedTools: next,
+                                      modelTag: selectedModel,
+                                      capabilities: modelMeta?.capabilities || null,
+                                    });
+                                    if (res && res.ok && res.data?.state) setToolPicker(res.data.state);
+                                    else if (res && !res.ok) setNotice(res.error || 'Could not update tools.');
+                                  }}
+                                />
+                              </label>
+                            );
+                          })}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                {skillMenuOpen && (
+                  <div
+                    role="dialog"
+                    aria-label="Skill picker"
+                    data-testid="chat-skill-picker-menu"
+                    style={{ position: 'absolute', bottom: '100%', left: 120, marginBottom: 6, minWidth: 280, maxWidth: 380, maxHeight: 260, overflowY: 'auto', padding: 10, borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: '0 8px 24px rgba(0,0,0,0.2)', zIndex: 40 }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                      <strong style={{ fontSize: 12 }}>Skills ({skillPicker.selectedCount} of {skillPicker.cap})</strong>
+                      <button type="button" className="icon-button" aria-label="Close" onClick={() => setSkillMenuOpen(false)}>×</button>
+                    </div>
+                    {skillPicker.skills.length === 0 ? (
+                      <p className="muted" style={{ fontSize: 12, margin: 0 }}>Enable skills in AI Models &rarr; Skills to pick them here.</p>
+                    ) : (
+                      skillPicker.skills.map((sk) => {
+                        const checked = skillPicker.selectedSkills.includes(sk.name);
+                        const atCap = !checked && skillPicker.selectedCount >= skillPicker.cap;
+                        return (
+                          <label key={sk.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 0', fontSize: 12, cursor: atCap ? 'not-allowed' : 'pointer', opacity: atCap ? 0.55 : 1 }}>
+                            <span>{sk.title || sk.name}</span>
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={atCap}
+                              onChange={async () => {
+                                const next = checked
+                                  ? skillPicker.selectedSkills.filter((n) => n !== sk.name)
+                                  : [...skillPicker.selectedSkills, sk.name];
+                                const res = await window.deskhub.ai.skillPickerSet?.({
+                                  projectId: activeConvId || 'default',
+                                  selectedSkills: next,
+                                  modelTag: selectedModel,
+                                });
+                                if (res && res.ok && res.data?.state) setSkillPicker(res.data.state);
+                                else if (res && !res.ok) setNotice(res.error || 'Could not update skills.');
+                              }}
+                            />
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </section>
@@ -774,6 +943,52 @@ export default function AiChatPage({ onSwitchMode, initialMode = 'chat' }) {
             setNotice('All local AI conversations, memory notes, and artifacts deleted.');
           }}
         />
+      )}
+
+      {overCapModal && (
+        <div className="scrim" role="presentation" onClick={() => setOverCapModal(null)}>
+          <div className="dialog" role="dialog" aria-modal="true" aria-label="Keep which tools" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 440, width: '90%' }}>
+            <h2 className="dialog-title">Keep up to {overCapModal.cap} tools</h2>
+            <p className="dialog-body">
+              {overCapModal.nextTag} supports at most {overCapModal.cap} tools at once ({overCapModal.selectedTools.length} selected). Choose which tools to keep:
+            </p>
+            <div style={{ maxHeight: 220, overflowY: 'auto', margin: '10px 0' }}>
+              {overCapModal.selectedTools.map((key) => (
+                <label key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 0', fontSize: 13 }}>
+                  <span>{key.replace(/^mcp:/, '')}</span>
+                  <input
+                    type="checkbox"
+                    checked={overCapModal.selectedTools.includes(key)}
+                    onChange={() => {
+                      const next = overCapModal.selectedTools.filter((k) => k !== key);
+                      setOverCapModal({ ...overCapModal, selectedTools: next });
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="dialog-buttons">
+              <button
+                type="button"
+                className="button primary"
+                disabled={overCapModal.selectedTools.length > overCapModal.cap}
+                onClick={async () => {
+                  const kept = overCapModal.selectedTools.slice(0, overCapModal.cap);
+                  const res = await window.deskhub.ai.toolPickerSet?.({
+                    projectId: activeConvId || 'default',
+                    selectedTools: kept,
+                    modelTag: overCapModal.nextTag,
+                    capabilities: overCapModal.capabilities,
+                  });
+                  if (res && res.ok && res.data?.state) setToolPicker(res.data.state);
+                  setOverCapModal(null);
+                }}
+              >
+                Save ({overCapModal.selectedTools.length}/{overCapModal.cap})
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {modelsOpen && (

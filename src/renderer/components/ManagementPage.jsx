@@ -2,11 +2,13 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Icon from './Icon.jsx';
+import McpServersSection from './McpServersSection.jsx';
+import SkillsSection from './SkillsSection.jsx';
 
 const SECTIONS = [
   { id: 'models', label: 'Models', enabled: true },
-  { id: 'mcp', label: 'MCP servers', enabled: false },
-  { id: 'skills', label: 'Skills', enabled: false },
+  { id: 'mcp', label: 'MCP servers', enabled: true },
+  { id: 'skills', label: 'Skills', enabled: true },
   { id: 'plugins', label: 'Plugins', enabled: false },
   { id: 'connectors', label: 'Connectors', enabled: false },
 ];
@@ -21,6 +23,7 @@ const FILTERS = [
 ];
 
 export default function ManagementPage() {
+  const [activeSection, setActiveSection] = useState('models');
   const [pageState, setPageState] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -161,8 +164,9 @@ export default function ManagementPage() {
             key={sec.id}
             type="button"
             disabled={!sec.enabled}
-            className={`mgmt-nav-btn${sec.id === 'models' ? ' active' : ''}`}
+            className={`mgmt-nav-btn${activeSection === sec.id ? ' active' : ''}`}
             data-testid={`page5-tab-${sec.id}`}
+            onClick={() => { if (sec.enabled) { setBannerMsg(''); setActiveSection(sec.id); } }}
           >
             <span>{sec.label}</span>
             {!sec.enabled && <span className="mgmt-later-badge">Later</span>}
@@ -170,14 +174,7 @@ export default function ManagementPage() {
         ))}
       </aside>
 
-      <section className="mgmt-content" aria-label="AI Models catalog">
-        <header className="mgmt-header">
-          <div>
-            <h1 className="mgmt-title">AI Models</h1>
-            <p className="mgmt-subtitle" data-testid="page5-hw-summary">{hwSummary}</p>
-          </div>
-        </header>
-
+      <section className="mgmt-content" aria-label="AI Management catalog">
         {bannerMsg && (
           <div role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', fontSize: 13 }}>
             <span>{bannerMsg}</span>
@@ -186,6 +183,19 @@ export default function ManagementPage() {
             </button>
           </div>
         )}
+
+        {activeSection === 'mcp' ? (
+          <McpServersSection onBanner={setBannerMsg} />
+        ) : activeSection === 'skills' ? (
+          <SkillsSection onBanner={setBannerMsg} />
+        ) : (
+          <>
+            <header className="mgmt-header">
+              <div>
+                <h1 className="mgmt-title">AI Models</h1>
+                <p className="mgmt-subtitle" data-testid="page5-hw-summary">{hwSummary}</p>
+              </div>
+            </header>
 
         <div className="mgmt-controls">
           <input
@@ -347,6 +357,8 @@ export default function ManagementPage() {
               );
             })}
           </div>
+        )}
+          </>
         )}
       </section>
 

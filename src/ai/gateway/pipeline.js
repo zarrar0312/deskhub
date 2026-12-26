@@ -75,6 +75,8 @@ function createGatewayPipeline({
   providers = {},
   hooks = {},
   getCatalog = null,
+  mcpManager = null,
+  skillsManager = null,
 } = {}) {
   async function runCompletion(rawBody, { signal = null, onToken = null, installedTags = null } = {}) {
     const startedAt = Date.now();
@@ -124,9 +126,38 @@ function createGatewayPipeline({
     const selectedToolDefs = toolRegistry
       ? selectedToolIds.map((id) => toolRegistry.get(id)).filter(Boolean)
       : [];
+
+    // Merge selected per-project MCP tools & progressive-disclosure skills
+    const projectId = rawBody.projectId || norm.conversationId || 'default';
+    const selectedMcpTools = [];
+    if (mcpManager && norm.toolsEnabled) {
+      const pickerSt = mcpManager.getToolPickerState(projectId, route.ollamaTag);
+      if (pickerSt.supportsTools && !pickerSt.overCap) {
+        const pickedSet = new Set(pickerSt.selectedTools.slice(0, pickerSt.cap));
+        for (const grp of pickerSt.groups) {
+          for (const t of grp.tools) {
+            if (pickedSet.has(t.key)) {
+              selectedMcpTools.push({ ...t, serverId: grp.serverId, safetyLevel: t.safetyLevel });
+            }
+          }
+        }
+      }
+    }
+
+    const lastUserPrompt = [...norm.messages].reverse().find((m) => m.role === 'user')?.content || '';
+    const skillsCtx = skillsManager
+      ? skillsManager.getPromptSkillsContext(projectId, lastUserPrompt)
+      : { summaries: [], loadedSkills: [] };
+
     const builtMessages = hooks.buildPrompt
       ? await hooks.buildPrompt({ ...ctx, selectedToolIds, recalledNotes })
-      : buildSixBlockMessages({ selectedTools: selectedToolDefs, recalledNotes, messages: norm.messages });
+      : buildSixBlockMessages({
+          selectedTools: [...selectedToolDefs, ...selectedMcpTools.map((t) => ({ id: t.key, description: t.description || t.name }))],
+          recalledNotes,
+          messages: norm.messages,
+          skillSummaries: skillsCtx.summaries,
+          loadedSkills: skillsCtx.loadedSkills,
+        });
     const budgetedMessages = hooks.budget
       ? await hooks.budget({ ...ctx, messages: builtMessages })
       : builtMessages;
@@ -138,17 +169,67 @@ function createGatewayPipeline({
     };
     if (norm.maxTokens !== undefined) options.num_predict = norm.maxTokens;
 
-    const ollamaTools = toolRegistry && selectedToolIds.length > 0
-      ? toolRegistry.toOllamaTools(selectedToolIds)
+    const allSelectedIds = [...selectedToolIds, ...selectedMcpTools.map((t) => t.key)];
+    const effectiveRegistry = selectedMcpTools.length > 0 && mcpManager
+      ? {
+          get: (id) => {
+            const mcp = selectedMcpTools.find((t) => t.key === id);
+            if (mcp) {
+              return {
+                id: mcp.key,
+                name: `${mcp.serverName || mcp.serverId}: ${mcp.name}`,
+                description: mcp.description || mcp.name,
+                safetyLevel: mcp.safetyLevel || 'read-only',
+                inputSchema: mcp.inputSchema || { type: 'object', properties: {} },
+              };
+            }
+            return toolRegistry ? toolRegistry.get(id) : null;
+          },
+          validateArgs: (id, args) => {
+            const mcp = selectedMcpTools.find((t) => t.key === id);
+            if (mcp) {
+              return args && typeof args === 'object' && !Array.isArray(args)
+                ? { ok: true, value: args }
+                : { ok: false, error: 'Arguments must be an object.' };
+            }
+            return toolRegistry ? toolRegistry.validateArgs(id, args) : { ok: false, error: 'Unknown tool' };
+          },
+          toOllamaTools: (ids) => {
+            const localIds = ids.filter((id) => !id.startsWith('mcp:'));
+            const localTools = toolRegistry && localIds.length > 0 ? toolRegistry.toOllamaTools(localIds) : [];
+            const mcpSchemas = selectedMcpTools
+              .filter((t) => ids.includes(t.key))
+              .map((t) => ({
+                type: 'function',
+                function: {
+                  name: t.key,
+                  description: t.description || t.name,
+                  parameters: t.inputSchema || { type: 'object', properties: {} },
+                },
+              }));
+            return [...localTools, ...mcpSchemas];
+          },
+          invoke: async (id, args, ctxArg) => {
+            const mcp = selectedMcpTools.find((t) => t.key === id);
+            if (mcp) {
+              return mcpManager.callTool(mcp.serverId, mcp.name, args, { approved: true });
+            }
+            return toolRegistry.invoke(id, args, ctxArg);
+          },
+        }
+      : toolRegistry;
+
+    const ollamaTools = effectiveRegistry && allSelectedIds.length > 0
+      ? effectiveRegistry.toOllamaTools(allSelectedIds)
       : undefined;
 
-    if (selectedToolIds.length > 0 && (hooks.toolLoop || toolRegistry)) {
+    if (allSelectedIds.length > 0 && (hooks.toolLoop || effectiveRegistry)) {
       const loopRunner = hooks.toolLoop || ((loopCtx) => defaultRunToolLoop({
         engineClient,
         route: loopCtx.route,
         messages: loopCtx.messages,
         selectedToolIds: loopCtx.selectedToolIds,
-        toolRegistry,
+        toolRegistry: effectiveRegistry,
         ollamaTools: loopCtx.ollamaTools,
         options: loopCtx.options,
         providers,
@@ -156,12 +237,13 @@ function createGatewayPipeline({
         conversationId: loopCtx.norm.conversationId,
         signal: loopCtx.signal,
         onToken: loopCtx.onToken,
+        onConfirmTool: hooks.onConfirmTool,
         startedAt: loopCtx.startedAt,
       }));
       return loopRunner({
         ...ctx,
         messages: budgetedMessages,
-        selectedToolIds,
+        selectedToolIds: allSelectedIds,
         ollamaTools,
         options,
         onToken,

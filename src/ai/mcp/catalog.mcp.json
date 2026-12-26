@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-12-26",
+  "servers": [
+    {
+      "id": "filesystem",
+      "name": "Filesystem",
+      "description": "Read and edit files strictly inside folders you pick.",
+      "package": "@modelcontextprotocol/server-filesystem",
+      "version": "2.6.0",
+      "runtime": "npx",
+      "transport": "stdio",
+      "commandArgs": ["-y", "@modelcontextprotocol/server-filesystem@2.6.0"],
+      "requiresFolders": true,
+      "licence": "MIT / Apache-2.0",
+      "repo": "https://github.com/modelcontextprotocol/servers",
+      "knownToolNames": [
+        "read_text_file", "read_media_file", "read_multiple_files",
+        "write_file", "edit_file", "create_directory",
+        "list_directory", "list_directory_with_sizes", "directory_tree",
+        "move_file", "search_files", "get_file_info", "list_allowed_directories"
+      ],
+      "mutatingTools": ["write_file", "edit_file", "create_directory", "move_file"]
+    },
+    {
+      "id": "git",
+      "name": "Git",
+      "description": "Inspect status, diffs, commits, and branches in repositories you pick.",
+      "package": "mcp-server-git",
+      "version": "2026.12.25",
+      "runtime": "uvx",
+      "transport": "stdio",
+      "commandArgs": ["mcp-server-git==2026.12.25"],
+      "requiresFolders": true,
+      "licence": "MIT",
+      "repo": "https://github.com/modelcontextprotocol/servers",
+      "knownToolNames": [
+        "git_status", "git_diff_unstaged", "git_diff_staged", "git_diff",
+        "git_commit", "git_add", "git_reset", "git_log",
+        "git_create_branch", "git_checkout", "git_show", "git_branch"
+      ],
+      "mutatingTools": ["git_commit", "git_add", "git_reset", "git_create_branch", "git_checkout"]
+    },
+    {
+      "id": "fetch",
+      "name": "Fetch",
+      "description": "Fetch web pages and convert HTML to clean markdown.",
+      "package": "mcp-server-fetch",
+      "version": "2026.12.25",
+      "runtime": "uvx",
+      "transport": "stdio",
+      "commandArgs": ["mcp-server-fetch==2026.12.25"],
+      "requiresFolders": false,
+      "licence": "MIT",
+      "repo": "https://github.com/modelcontextprotocol/servers",
+      "knownToolNames": ["fetch"],
+      "mutatingTools": ["fetch"]
+    },
+    {
+      "id": "memory",
+      "name": "Memory",
+      "description": "Local knowledge graph memory stored on your machine.",
+      "package": "@modelcontextprotocol/server-memory",
+      "version": "2.2.4",
+      "runtime": "npx",
+      "transport": "stdio",
+      "commandArgs": ["-y", "@modelcontextprotocol/server-memory@2.2.4"],
+      "requiresFolders": false,
+      "licence": "MIT / Apache-2.0",
+      "repo": "https://github.com/modelcontextprotocol/servers",
+      "knownToolNames": [
+        "create_entities", "create_relations", "add_observations",
+        "delete_entities", "delete_observations", "delete_relations",
+        "read_graph", "search_nodes", "open_nodes"
+      ],
+      "mutatingTools": ["create_entities", "create_relations", "add_observations", "delete_entities", "delete_observations", "delete_relations"]
+    },
+    {
+      "id": "sequential-thinking",
+      "name": "Sequential Thinking",
+      "description": "Step-by-step structured problem solving and reflection.",
+      "package": "@modelcontextprotocol/server-sequential-thinking",
+      "version": "2.2.2",
+      "runtime": "npx",
+      "transport": "stdio",
+      "commandArgs": ["-y", "@modelcontextprotocol/server-sequential-thinking@2.2.2"],
+      "requiresFolders": false,
+      "licence": "MIT / Apache-2.0",
+      "repo": "https://github.com/modelcontextprotocol/servers",
+      "knownToolNames": ["sequentialthinking"],
+      "mutatingTools": []
+    },
+    {
+      "id": "time",
+      "name": "Time",
+      "description": "Get current time and convert across IANA timezones.",
+      "package": "mcp-server-time",
+      "version": "2026.12.25",
+      "runtime": "uvx",
+      "transport": "stdio",
+      "commandArgs": ["mcp-server-time==2026.12.25"],
+      "requiresFolders": false,
+      "licence": "MIT",
+      "repo": "https://github.com/modelcontextprotocol/servers",
+      "knownToolNames": ["get_current_time", "convert_time"],
+      "mutatingTools": []
+    },
+    {
+      "id": "playwright",
+      "name": "Playwright Browser",
+      "description": "Control a real headless browser to visit, inspect, and interact with pages.",
+      "package": "@playwright/mcp",
+      "version": "0.0.88",
+      "runtime": "npx",
+      "transport": "stdio",
+      "commandArgs": ["-y", "@playwright/mcp@0.0.88"],
+      "requiresFolders": false,
+      "licence": "Apache-2.0",
+      "repo": "https://github.com/microsoft/playwright-mcp",
+      "knownToolNames": [
+        "browser_navigate", "browser_snapshot", "browser_click",
+        "browser_type", "browser_close", "browser_take_screenshot"
+      ],
+      "mutatingTools": ["browser_navigate", "browser_click", "browser_type", "browser_fill_form", "browser_press_key", "browser_select_option", "browser_file_upload"]
+    },
+    {
+      "id": "context7",
+      "name": "Context7 Docs",
+      "description": "Up-to-date official library and framework documentation (works without a key).",
+      "package": "@upstash/context7-mcp",
+      "version": "4.9.20",
+      "runtime": "npx",
+      "transport": "stdio",
+      "commandArgs": ["-y", "@upstash/context7-mcp@4.9.20"],
+      "requiresFolders": false,
+      "licence": "MIT",
+      "repo": "https://github.com/upstash/context7",
+      "knownToolNames": ["resolve-library-id", "query-docs"],
+      "mutatingTools": []
+    },
+    {
+      "id": "duckduckgo",
+      "name": "DuckDuckGo Search",
+      "description": "Web search via DuckDuckGo without an API key (zhsama/duckduckgo-mcp-server).",
+      "package": "duckduckgo-mcp-server",
+      "version": "0.1.2",
+      "runtime": "npx",
+      "transport": "stdio",
+      "commandArgs": ["-y", "duckduckgo-mcp-server@0.1.2"],
+      "requiresFolders": false,
+      "licence": "MIT",
+      "repo": "https://github.com/zhsama/duckduckgo-mcp-server",
+      "knownToolNames": ["duckduckgo_web_search"],
+      "mutatingTools": []
+    },
+    {
+      "id": "microsoft-learn",
+      "name": "Microsoft Learn",
+      "description": "Search and read official Microsoft Learn technical documentation.",
+      "package": "https://learn.microsoft.com/api/mcp",
+      "version": "remote-http",
+      "runtime": "http",
+      "transport": "streamable-http",
+      "url": "https://learn.microsoft.com/api/mcp",
+      "requiresFolders": false,
+      "licence": "Microsoft Docs Public API",
+      "repo": "https://learn.microsoft.com/api/mcp",
+      "knownToolNames": ["microsoft_docs_search", "microsoft_docs_fetch"],
+      "mutatingTools": []
+    }
+  ]
+}
