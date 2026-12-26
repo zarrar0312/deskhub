@@ -97,6 +97,14 @@ async function pullOciDirect({ modelTag, modelsDir, onProgress = null, fetchImpl
   if (manifest.config && manifest.config.digest) items.push(manifest.config);
   if (Array.isArray(manifest.layers)) items.push(...manifest.layers);
 
+  if (onProgress) {
+    for (const item of items) {
+      if (item && item.digest && item.size) {
+        onProgress({ status: 'pulling manifest', digest: item.digest, total: item.size, completed: 0 });
+      }
+    }
+  }
+
   const blobsDir = path.join(modelsDir, 'blobs');
   for (const item of items) {
     const digestFilename = item.digest.replace(':', '-');
@@ -113,6 +121,7 @@ async function pullOciDirect({ modelTag, modelsDir, onProgress = null, fetchImpl
     });
   }
 
+  if (onProgress) onProgress({ status: 'verifying sha256 digest' });
   const manifestFile = path.join(modelsDir, 'manifests', ref.registry, ref.namespace, ref.model, ref.tag);
   fs.mkdirSync(path.dirname(manifestFile), { recursive: true });
   fs.writeFileSync(manifestFile, manifestText, 'utf8');

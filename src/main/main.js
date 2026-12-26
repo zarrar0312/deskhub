@@ -218,6 +218,7 @@ function start() {
 
     const aiBridge = createAiBridge({
       root: paths.root,
+      userDataDir: paths.internalDir,
       logger,
       clipboard,
       views,

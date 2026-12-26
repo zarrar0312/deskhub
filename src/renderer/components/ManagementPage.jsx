@@ -43,7 +43,20 @@ export default function ManagementPage() {
   useEffect(() => {
     refreshState();
     const off = window.deskhub.events.onAiStream?.((ev) => {
-      if (ev && ev.kind === 'page5Pull') {
+      if (!ev || ev.kind !== 'page5Pull') return;
+      const st = ev.state;
+      setPageState((prev) => {
+        if (!prev || !Array.isArray(prev.models)) return prev;
+        return {
+          ...prev,
+          models: prev.models.map((m) => (
+            m.ollamaTag === ev.tag
+              ? { ...m, downloaded: st?.status === 'installed' ? true : m.downloaded, download: st }
+              : m
+          )),
+        };
+      });
+      if (!st || st.status === 'installed' || st.status === 'failed' || st.status === 'cancelled') {
         refreshState();
       }
     });
@@ -127,6 +140,8 @@ export default function ManagementPage() {
     const res = await window.deskhub.ai.page5Remove(target.ollamaTag);
     if (!res || !res.ok) {
       setBannerMsg(res?.error || 'Could not remove model cleanly.');
+    } else if (res.data?.freeDiskGB !== null && res.data?.freeDiskGB !== undefined) {
+      setBannerMsg(`Removed ${target.name}. ${res.data.freeDiskGB} GB free on disk.`);
     }
     refreshState();
   };
@@ -205,8 +220,9 @@ export default function ManagementPage() {
           <div className="mgmt-list" data-testid="page5-model-list">
             {filteredModels.map((m) => {
               const dl = m.download;
-              const isBusy = dl && (dl.status === 'downloading' || dl.status === 'queued');
+              const isBusy = dl && (dl.status === 'downloading' || dl.status === 'queued' || dl.status === 'verifying');
               const isFailed = dl && dl.status === 'failed';
+              const isCancelled = dl && dl.status === 'cancelled';
               return (
                 <article key={m.ollamaTag} className="mgmt-card" data-testid={`page5-card-${m.ollamaTag}`}>
                   <div className="mgmt-card-left">
@@ -241,10 +257,16 @@ export default function ManagementPage() {
                     {isBusy ? (
                       <div className="mgmt-progress-wrap">
                         <div className="mgmt-progress-bar" aria-label="Download progress">
-                          <div className="mgmt-progress-fill" style={{ width: `${dl.status === 'queued' ? 5 : (dl.percent || 0)}%` }} />
+                          <div className="mgmt-progress-fill" style={{ width: `${dl.status === 'queued' ? 5 : dl.status === 'verifying' ? 100 : (dl.percent || 0)}%` }} />
                         </div>
-                        <span style={{ fontSize: 12, minWidth: 48 }}>
-                          {dl.status === 'queued' ? 'Queued' : `${dl.percent || 0}%`}
+                        <span style={{ fontSize: 12, minWidth: 96 }} data-testid={`page5-progress-${m.ollamaTag}`}>
+                          {dl.status === 'queued'
+                            ? 'Queued'
+                            : dl.status === 'verifying'
+                              ? 'Verifying...'
+                              : Number(dl.totalGB || m.sizeGB || 0) <= 0
+                                ? 'Preparing...'
+                                : `${dl.completedGB || '0.00'} / ${dl.totalGB || m.sizeGB.toFixed(2)} GB · ${Math.min(99, dl.percent || 0)}%`}
                         </span>
                         <button
                           type="button"
@@ -256,9 +278,32 @@ export default function ManagementPage() {
                       </div>
                     ) : isFailed ? (
                       <>
-                        <span className="muted" style={{ fontSize: 12 }}>Couldn&apos;t finish</span>
+                        <span
+                          className="muted"
+                          style={{ fontSize: 12, maxWidth: 220 }}
+                          title={dl.error || ''}
+                          data-testid={`page5-status-${m.ollamaTag}`}
+                        >
+                          {dl.stalled ? 'Stalled' : (dl.error || "Couldn't finish")}
+                        </span>
                         <button type="button" className="button primary" onClick={() => openDownloadConfirm(m)}>
                           Retry
+                        </button>
+                        <button
+                          type="button"
+                          className="button"
+                          onClick={() => window.deskhub.ai.page5CancelDownload(m.ollamaTag).then(refreshState)}
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : isCancelled ? (
+                      <>
+                        <span className="muted" style={{ fontSize: 12 }} data-testid={`page5-status-${m.ollamaTag}`}>
+                          Cancelled
+                        </span>
+                        <button type="button" className="button primary" onClick={() => openDownloadConfirm(m)}>
+                          Download
                         </button>
                       </>
                     ) : m.downloaded ? (

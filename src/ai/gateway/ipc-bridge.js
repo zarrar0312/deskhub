@@ -19,6 +19,7 @@ const IDLE_UNLOAD_MS = 10 * 60 * 1000;
 
 function createAiBridge({
   root,
+  userDataDir = null,
   logger,
   clipboard = null,
   views = null,
@@ -287,7 +288,7 @@ function createAiBridge({
     const discoveryCache = new Map();
     handle('ai:listChatModels', async () => {
       const gw = await ensureStarted();
-      if (gw.engine.isInstalled && gw.engine.isInstalled()) {
+      if (gw.paths?.ollamaExe && fs.existsSync(gw.paths.ollamaExe)) {
         await gw.engine.ensureReady().catch(() => {});
       }
       const disc = createChatModelDiscovery({ client: gw.engine.client, cache: discoveryCache });
@@ -309,13 +310,32 @@ function createAiBridge({
     });
 
     let page5Svc = null;
+    let reconciledOnce = false;
     const getPage5 = async () => {
       const gw = await ensureStarted();
-      if (gw.engine.isInstalled && gw.engine.isInstalled()) {
+      if (gw.paths?.ollamaExe && fs.existsSync(gw.paths.ollamaExe)) {
         await gw.engine.ensureReady().catch(() => {});
       }
       if (!page5Svc) {
-        page5Svc = createPage5ModelService({ engine: gw.engine, paths: gw.paths, emit });
+        page5Svc = createPage5ModelService({
+          engine: gw.engine,
+          paths: gw.paths,
+          userDataDir: userDataDir || (root ? path.join(root, 'app-internal') : gw.paths?.dataDir),
+          emit,
+          getDefaultModelTagsFn: () => {
+            try {
+              const cat = gw.modelManager.loadCatalog();
+              return (cat.models || []).filter((m) => m.defaultInstall || m.id === 'chat-default' || m.id === 'vision-default').map((m) => m.tag);
+            } catch {
+              return [];
+            }
+          },
+          onModelStateChange: () => discoveryCache.clear(),
+        });
+      }
+      if (!reconciledOnce) {
+        reconciledOnce = true;
+        await page5Svc.reconcileWithEngine().catch(() => {});
       }
       return page5Svc;
     };
