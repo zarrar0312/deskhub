@@ -15,6 +15,8 @@ const { createChatModelDiscovery } = require('../models/chat-discovery');
 const { createPage5ModelService } = require('../models/page5-service');
 const { createMcpManager } = require('../mcp/manager');
 const { createSkillsManager } = require('../skills/manager');
+const { createPluginManager } = require('../plugins/manager');
+const { createConnectionManager } = require('../connectors/manager');
 const { registerWorkAndDataHandlers } = require('./ipc-work-and-data');
 
 const IDLE_UNLOAD_MS = 10 * 60 * 1000;
@@ -29,6 +31,8 @@ function createAiBridge({
   aiBrowser = null,
   emit = null,
   dialog = null,
+  shell = null,
+  safeStorage = null,
   getWindow = null,
   isPackaged = false,
 } = {}) {
@@ -39,6 +43,9 @@ function createAiBridge({
   let workService = null;
   let mcpManager = null;
   let skillsManager = null;
+  let pluginManager = null;
+  let connectionManager = null;
+  let pluginsReconciled = false;
   let idleTimer = null;
   const activeRuns = new Map(); // requestId -> AbortController
 
@@ -48,9 +55,42 @@ function createAiBridge({
     return path.join(resolveAiRoot() || os.tmpdir(), 'data');
   }
 
+  function getPluginManager() {
+    if (!pluginManager) {
+      pluginManager = createPluginManager({
+        userDataDir: getResolvedUserDataDir(),
+        toolRegistry: service ? service.toolRegistry : null,
+        logger,
+        emit,
+      });
+    }
+    return pluginManager;
+  }
+
+  function getConnectionManager() {
+    if (!connectionManager) {
+      connectionManager = createConnectionManager({
+        userDataDir: getResolvedUserDataDir(),
+        safeStorage,
+        shell,
+        toolRegistry: service ? service.toolRegistry : null,
+        logger,
+        emit,
+      });
+    }
+    return connectionManager;
+  }
+
   function getMcpManager() {
     if (!mcpManager) {
-      mcpManager = createMcpManager({ userDataDir: getResolvedUserDataDir(), emit });
+      mcpManager = createMcpManager({
+        userDataDir: getResolvedUserDataDir(),
+        getExtraGroups: () => [
+          ...getPluginManager().listPickerGroups(),
+          ...getConnectionManager().listPickerGroups(),
+        ],
+        emit,
+      });
     }
     return mcpManager;
   }
@@ -178,6 +218,12 @@ function createAiBridge({
         },
       });
       await gw.start();
+      getPluginManager().attachToolRegistry(gw.toolRegistry);
+      if (!pluginsReconciled) {
+        pluginsReconciled = true;
+        await getPluginManager().reconcileStartup().catch(() => {});
+      }
+      getConnectionManager().attachToolRegistry(gw.toolRegistry);
       service = gw;
       if (logger) logger.info('ai.gateway.start', { port: gw.status().port }, 'ok');
       return service;
@@ -509,6 +555,78 @@ function createAiBridge({
       );
       return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', error: res.error, overCap: res.overCap, cap: res.cap };
     });
+
+    // 08 — Built-in Plugins Registry & Framework
+    const ensurePluginsReady = async () => {
+      const pm = getPluginManager();
+      if (!pluginsReconciled) {
+        pluginsReconciled = true;
+        await pm.reconcileStartup().catch(() => {});
+      }
+      if (service?.toolRegistry) pm.attachToolRegistry(service.toolRegistry);
+      return pm;
+    };
+
+    handle('ai:pluginsList', async () => {
+      const pm = await ensurePluginsReady();
+      return ok({ plugins: pm.listPluginsState() });
+    });
+
+    handle('ai:pluginsAdd', async (id) => {
+      const pm = await ensurePluginsReady();
+      const res = await pm.addPlugin(id);
+      return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', error: res.error, state: res.state };
+    });
+
+    handle('ai:pluginsSetEnabled', async (payload = {}) => {
+      const pm = await ensurePluginsReady();
+      const res = await pm.setEnabled(payload.id, Boolean(payload.enabled));
+      return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', error: res.error, state: res.state };
+    });
+
+    handle('ai:pluginsRetry', async (id) => {
+      const pm = await ensurePluginsReady();
+      const res = await pm.retryPlugin(id);
+      return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', error: res.error, state: res.state };
+    });
+
+    handle('ai:pluginsDelete', async (payload = {}) => {
+      const pm = await ensurePluginsReady();
+      const id = typeof payload === 'string' ? payload : payload.id;
+      const cancelActive = typeof payload === 'object' ? Boolean(payload.cancelActive) : false;
+      const res = await pm.deletePlugin(id, { cancelActive });
+      return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', error: res.error, inUse: Boolean(res.inUse) };
+    });
+
+    // 09 — Connectors Connection Manager Framework
+    handle('ai:connectorsList', async () => ok({ connectors: getConnectionManager().listConnectorsState() }));
+
+    handle('ai:connectorsConnect', async (payload = {}) => {
+      const id = typeof payload === 'string' ? payload : payload.id;
+      const cm = getConnectionManager();
+      const cur = cm.listConnectorsState().find((c) => c.id === id);
+      if (!cur) return { ok: false, errorCode: 'E-APP-002', error: 'Unknown connector.' };
+      if (!cur.configured) {
+        return { ok: false, errorCode: 'E-APP-002', state: 'not_set_up', error: `${cur.name} is not set up yet.` };
+      }
+      if (cur.authType === 'pkce') {
+        const res = await cm.startPkceAuth(id);
+        return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', error: res.error, state: res.state };
+      }
+      return {
+        ok: false,
+        errorCode: 'E-APP-002',
+        state: cur.state,
+        error: `${cur.name} flow is scheduled for STEP 3.`,
+      };
+    });
+
+    handle('ai:connectorsRetry', async (id) => {
+      const res = await getConnectionManager().verifyReadAndMarkWorking(id);
+      return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', error: res.error, state: res.state };
+    });
+
+    handle('ai:connectorsDisconnect', async (id) => ok(await getConnectionManager().disconnect(id)));
 
     handle('ai:modelsPull', async (idOrTag) => {
       const gw = await ensureStarted();

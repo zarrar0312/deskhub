@@ -1,0 +1,14 @@
+{
+  "id": "pdf-maker",
+  "order": 2,
+  "name": "PDF maker",
+  "description": "Exports formatted answers and Unicode/Hindi + code blocks to clean PDF via Electron.",
+  "type": "model-tool",
+  "version": "1.0.0",
+  "library": "Electron webContents.printToPDF (45.2.3) + markdown-it@15.1.0",
+  "licence": "MIT",
+  "toolId": "plugin_pdf_maker",
+  "toolName": "PDF maker",
+  "toolDescription": "Generate a print-ready PDF document from structured title and Markdown body.",
+  "safetyLevel": "read-only"
+}

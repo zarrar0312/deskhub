@@ -1,0 +1,14 @@
+{
+  "id": "word-export",
+  "order": 5,
+  "name": "Word export",
+  "description": "Exports structured headings, lists, and tables to Word (.docx).",
+  "type": "model-tool",
+  "version": "1.0.0",
+  "library": "docx@9.21.0",
+  "licence": "MIT",
+  "toolId": "plugin_word_export",
+  "toolName": "Word export",
+  "toolDescription": "Create a Word (.docx) document with headings, lists, and tables.",
+  "safetyLevel": "read-only"
+}

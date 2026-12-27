@@ -1,0 +1,14 @@
+{
+  "id": "spreadsheet-maker",
+  "order": 4,
+  "name": "Spreadsheet maker",
+  "description": "Creates Excel (.xlsx) workbooks preserving numeric, boolean, and date cell types.",
+  "type": "model-tool",
+  "version": "1.0.0",
+  "library": "write-excel-file@4.1.23",
+  "licence": "MIT",
+  "toolId": "plugin_spreadsheet_maker",
+  "toolName": "Spreadsheet maker",
+  "toolDescription": "Create a real Excel (.xlsx) workbook with typed columns (numbers stored as numbers).",
+  "safetyLevel": "read-only"
+}

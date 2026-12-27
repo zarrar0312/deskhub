@@ -41,7 +41,7 @@ function sendHtml(res, status, title, body) {
   res.end(html);
 }
 
-async function startLoopbackListener({ expectedState = null, timeoutMs = DEFAULT_TIMEOUT_MS, logger = null, host = '127.0.0.1' } = {}) {
+async function startLoopbackListener({ expectedState = null, timeoutMs = DEFAULT_TIMEOUT_MS, logger = null, host = '127.0.0.1', port = 0 } = {}) {
 
   const sockets = new Set();
   let settled = false;
@@ -189,7 +189,7 @@ async function startLoopbackListener({ expectedState = null, timeoutMs = DEFAULT
     };
     server.once('error', onErr);
     server.once('listening', onListening);
-    server.listen(0, host);
+    server.listen(Number.isInteger(port) && port > 0 ? port : 0, host);
   });
 
   timer = setTimeout(() => {

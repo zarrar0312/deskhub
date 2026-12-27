@@ -1,0 +1,12 @@
+{
+  "id": "translator",
+  "order": 10,
+  "name": "Translator (side by side)",
+  "description": "Translates text side by side using your installed local AI model; reports active model licence.",
+  "type": "screen-model",
+  "version": "1.0.0",
+  "library": "Installed local Ollama model",
+  "licence": "Model-dependent (Apache-2.0 default)",
+  "toolId": null,
+  "safetyLevel": "read-only"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "word-counter",
+  "order": 9,
+  "name": "Word counter & reading time",
+  "description": "Counts words, characters, sentences, and reading time accurately for English and Hindi.",
+  "type": "screen-only",
+  "version": "1.0.0",
+  "library": "Built-in Intl.Segmenter",
+  "licence": "MIT / Unicode ICU",
+  "toolId": null,
+  "safetyLevel": "read-only"
+}

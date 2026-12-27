@@ -799,7 +799,7 @@ export default function AiChatPage({ onSwitchMode, initialMode = 'chat' }) {
                       <button type="button" className="icon-button" aria-label="Close" onClick={() => setToolMenuOpen(false)}>×</button>
                     </div>
                     {toolPicker.groups.length === 0 ? (
-                      <p className="muted" style={{ fontSize: 12, margin: 0 }}>Enable an MCP server in AI Models &rarr; MCP servers to pick tools here.</p>
+                      <p className="muted" style={{ fontSize: 12, margin: 0 }}>Enable an MCP server, Plugin tool, or Connector in AI Models to pick tools here.</p>
                     ) : (
                       toolPicker.groups.map((grp) => (
                         <div key={grp.serverId} style={{ marginBottom: 8 }}>

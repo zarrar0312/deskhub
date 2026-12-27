@@ -1,0 +1,12 @@
+{
+  "id": "pomodoro-timer",
+  "order": 8,
+  "name": "Pomodoro timer",
+  "description": "Focus timer with start, pause, reset, desktop notifications, and background persistence across pages.",
+  "type": "screen-only",
+  "version": "1.0.0",
+  "library": "Built-in timers + Electron Notification",
+  "licence": "MIT",
+  "toolId": null,
+  "safetyLevel": "read-only"
+}

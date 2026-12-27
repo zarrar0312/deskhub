@@ -1,0 +1,14 @@
+{
+  "id": "slide-maker",
+  "order": 3,
+  "name": "Slide maker",
+  "description": "Creates PowerPoint (.pptx) decks with titled slides and bullet points.",
+  "type": "model-tool",
+  "version": "1.0.0",
+  "library": "pptxgenjs@4.0.1",
+  "licence": "MIT",
+  "toolId": "plugin_slide_maker",
+  "toolName": "Slide maker",
+  "toolDescription": "Create a PowerPoint (.pptx) presentation from a deck title and slides array.",
+  "safetyLevel": "read-only"
+}

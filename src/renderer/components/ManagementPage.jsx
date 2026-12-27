@@ -4,13 +4,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Icon from './Icon.jsx';
 import McpServersSection from './McpServersSection.jsx';
 import SkillsSection from './SkillsSection.jsx';
+import PluginsSection from './PluginsSection.jsx';
+import ConnectorsSection from './ConnectorsSection.jsx';
 
 const SECTIONS = [
   { id: 'models', label: 'Models', enabled: true },
   { id: 'mcp', label: 'MCP servers', enabled: true },
   { id: 'skills', label: 'Skills', enabled: true },
-  { id: 'plugins', label: 'Plugins', enabled: false },
-  { id: 'connectors', label: 'Connectors', enabled: false },
+  { id: 'plugins', label: 'Plugins', enabled: true },
+  { id: 'connectors', label: 'Connectors', enabled: true },
 ];
 
 const FILTERS = [
@@ -188,6 +190,10 @@ export default function ManagementPage() {
           <McpServersSection onBanner={setBannerMsg} />
         ) : activeSection === 'skills' ? (
           <SkillsSection onBanner={setBannerMsg} />
+        ) : activeSection === 'plugins' ? (
+          <PluginsSection onBanner={setBannerMsg} />
+        ) : activeSection === 'connectors' ? (
+          <ConnectorsSection onBanner={setBannerMsg} />
         ) : (
           <>
             <header className="mgmt-header">

@@ -127,22 +127,36 @@ function createGatewayPipeline({
       ? selectedToolIds.map((id) => toolRegistry.get(id)).filter(Boolean)
       : [];
 
-    // Merge selected per-project MCP tools & progressive-disclosure skills
+    // Merge selected per-project MCP, Plugin & Connector tools (bounded by model tool cap) + progressive-disclosure skills
     const projectId = rawBody.projectId || norm.conversationId || 'default';
     const selectedMcpTools = [];
+    const pickedRegistryIds = [];
+    let toolCap = null;
     if (mcpManager && norm.toolsEnabled) {
       const pickerSt = mcpManager.getToolPickerState(projectId, route.ollamaTag);
+      toolCap = pickerSt.cap;
       if (pickerSt.supportsTools && !pickerSt.overCap) {
         const pickedSet = new Set(pickerSt.selectedTools.slice(0, pickerSt.cap));
         for (const grp of pickerSt.groups) {
           for (const t of grp.tools) {
-            if (pickedSet.has(t.key)) {
+            if (!pickedSet.has(t.key)) continue;
+            if (String(t.key).startsWith('mcp:')) {
               selectedMcpTools.push({ ...t, serverId: grp.serverId, safetyLevel: t.safetyLevel });
+            } else if (toolRegistry && toolRegistry.get(t.key)) {
+              pickedRegistryIds.push(t.key);
             }
           }
         }
       }
     }
+
+    const combinedRegistryIds = [...new Set([...pickedRegistryIds, ...selectedToolIds])];
+    const cappedRegistryIds = toolCap !== null
+      ? combinedRegistryIds.slice(0, Math.max(0, toolCap - selectedMcpTools.length))
+      : combinedRegistryIds;
+    const selectedRegistryDefs = toolRegistry
+      ? cappedRegistryIds.map((id) => toolRegistry.get(id)).filter(Boolean)
+      : [];
 
     const lastUserPrompt = [...norm.messages].reverse().find((m) => m.role === 'user')?.content || '';
     const skillsCtx = skillsManager
@@ -150,9 +164,9 @@ function createGatewayPipeline({
       : { summaries: [], loadedSkills: [] };
 
     const builtMessages = hooks.buildPrompt
-      ? await hooks.buildPrompt({ ...ctx, selectedToolIds, recalledNotes })
+      ? await hooks.buildPrompt({ ...ctx, selectedToolIds: cappedRegistryIds, recalledNotes })
       : buildSixBlockMessages({
-          selectedTools: [...selectedToolDefs, ...selectedMcpTools.map((t) => ({ id: t.key, description: t.description || t.name }))],
+          selectedTools: [...selectedRegistryDefs, ...selectedMcpTools.map((t) => ({ id: t.key, description: t.description || t.name }))],
           recalledNotes,
           messages: norm.messages,
           skillSummaries: skillsCtx.summaries,
@@ -169,7 +183,7 @@ function createGatewayPipeline({
     };
     if (norm.maxTokens !== undefined) options.num_predict = norm.maxTokens;
 
-    const allSelectedIds = [...selectedToolIds, ...selectedMcpTools.map((t) => t.key)];
+    const allSelectedIds = [...cappedRegistryIds, ...selectedMcpTools.map((t) => t.key)];
     const effectiveRegistry = selectedMcpTools.length > 0 && mcpManager
       ? {
           get: (id) => {

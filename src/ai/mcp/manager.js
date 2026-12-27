@@ -67,6 +67,7 @@ function createMcpManager({
   catalog = null,
   checkRuntimeFn = defaultCheckRuntime,
   sdkLoader = null,
+  getExtraGroups = null,
   emit = () => {},
 } = {}) {
   if (!userDataDir) throw new Error('createMcpManager requires userDataDir');
@@ -479,6 +480,24 @@ function createMcpManager({
       };
     });
 
+    const extraGroupsRaw = typeof getExtraGroups === 'function' ? (getExtraGroups() || []) : [];
+    const extraGroups = extraGroupsRaw.map((grp) => ({
+      serverId: grp.serverId,
+      serverName: grp.serverName,
+      state: grp.state || 'working',
+      tools: (grp.tools || []).map((t) => {
+        availableKeys.add(t.key);
+        return {
+          key: t.key,
+          name: t.name,
+          description: t.description || '',
+          safetyLevel: t.safetyLevel || 'read-only',
+          selected: proj.selectedTools.includes(t.key),
+        };
+      }),
+    })).filter((g) => g.tools.length > 0);
+
+    const allGroups = [...grouped, ...extraGroups];
     const selectedTools = proj.selectedTools.filter((k) => availableKeys.has(k));
     const overCap = selectedTools.length > cap;
     return {
@@ -491,7 +510,7 @@ function createMcpManager({
       selectedTools,
       overCap,
       excessCount: overCap ? selectedTools.length - cap : 0,
-      groups: grouped,
+      groups: allGroups,
     };
   }
 

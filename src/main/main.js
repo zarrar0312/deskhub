@@ -1,7 +1,7 @@
 // Deskhub startup and shutdown (Box 1 4.7, Box 2 02-2.10).
 // Wires the modules together and owns the one main window. It holds no feature logic.
 
-const { app, BrowserWindow, WebContentsView, ipcMain, session, shell, clipboard, dialog, net, screen, powerSaveBlocker, Menu } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, shell, clipboard, dialog, net, screen, powerSaveBlocker, Menu, safeStorage } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -226,6 +226,8 @@ function start() {
       aiBrowser,
       emit,
       dialog,
+      shell,
+      safeStorage,
       getWindow: () => mainWindow,
       isPackaged: app.isPackaged,
     });

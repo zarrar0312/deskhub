@@ -1,0 +1,14 @@
+{
+  "id": "diagram-maker",
+  "order": 7,
+  "name": "Diagram maker",
+  "description": "Renders flowcharts, sequences, and ER diagrams with Mermaid (strict mode) and exports PNG/SVG.",
+  "type": "model-tool",
+  "version": "1.0.0",
+  "library": "mermaid@13.0.0",
+  "licence": "MIT",
+  "toolId": "plugin_diagram_maker",
+  "toolName": "Diagram maker",
+  "toolDescription": "Render a Mermaid diagram (flowchart, sequence, ER, state) safely offline in chat.",
+  "safetyLevel": "read-only"
+}

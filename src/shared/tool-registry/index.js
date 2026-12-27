@@ -48,6 +48,14 @@ function createToolRegistry() {
     return tools.get(id) || null;
   }
 
+  function has(id) {
+    return tools.has(id);
+  }
+
+  function unregister(id) {
+    return tools.delete(id);
+  }
+
   function list() {
     return [...tools.values()].map(({ execute: _e, validateInput: _v, ...meta }) => meta);
   }
@@ -106,6 +114,8 @@ function createToolRegistry() {
 
   return {
     register,
+    unregister,
+    has,
     get,
     list,
     validateArgs,

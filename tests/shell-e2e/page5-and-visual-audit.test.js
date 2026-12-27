@@ -56,15 +56,10 @@ async function main() {
     const cardCount = await page.locator('[data-testid^="page5-card-"]').count();
     assert(cardCount === 18, `Expected 18 models on Page 5, got ${cardCount}`);
 
-    // Verify MCP & Skills tabs are enabled and open their lists; Plugins & Connectors remain "Later"
-    for (const id of ['mcp', 'skills']) {
+    // Verify all 5 Page 5 tabs are enabled and open their real panels
+    for (const id of ['mcp', 'skills', 'plugins', 'connectors']) {
       const btn = page.getByTestId(`page5-tab-${id}`);
       assert(!(await btn.isDisabled()), `Expected ${id} tab to be enabled`);
-    }
-    for (const id of ['plugins', 'connectors']) {
-      const btn = page.getByTestId(`page5-tab-${id}`);
-      assert(await btn.isDisabled(), `Expected ${id} tab to be disabled`);
-      assert((await btn.innerText()).includes('Later'), `Expected Later badge on ${id}`);
     }
 
     await page.getByTestId('page5-tab-mcp').click();
@@ -76,6 +71,43 @@ async function main() {
     await page.waitForSelector('[data-testid="page5-skills-list"]', { timeout: 5000 });
     const skillCount = await page.locator('[data-testid^="skill-card-"]').count();
     assert(skillCount === 10, `Expected 10 bundled skill cards, got ${skillCount}`);
+
+    await page.getByTestId('page5-tab-plugins').click();
+    await page.waitForSelector('[data-testid="page5-plugins-list"]', { timeout: 5000 });
+    const pluginCount = await page.locator('[data-testid^="plugin-card-"]').count();
+    assert(pluginCount === 10, `Expected 10 built-in plugin cards, got ${pluginCount}`);
+
+    // Real Add -> Working -> Turn Off -> Turn On -> Delete cycle inside Electron on spreadsheet-maker (write-excel-file)
+    await page.getByTestId('plugin-add-spreadsheet-maker').click();
+    await page.waitForFunction(
+      () => document.querySelector('[data-testid="plugin-state-spreadsheet-maker"]')?.textContent === 'Working',
+      { timeout: 10000 },
+    );
+    await page.getByTestId('plugin-toggle-spreadsheet-maker').click();
+    await page.waitForFunction(
+      () => document.querySelector('[data-testid="plugin-state-spreadsheet-maker"]')?.textContent === 'Installed (Off)',
+      { timeout: 5000 },
+    );
+    await page.getByTestId('plugin-toggle-spreadsheet-maker').click();
+    await page.waitForFunction(
+      () => document.querySelector('[data-testid="plugin-state-spreadsheet-maker"]')?.textContent === 'Working',
+      { timeout: 10000 },
+    );
+    await page.getByTestId('plugin-delete-spreadsheet-maker').click();
+    await page.getByTestId('plugin-confirm-delete-btn').click();
+    await page.waitForFunction(
+      () => document.querySelector('[data-testid="plugin-state-spreadsheet-maker"]')?.textContent === 'Available',
+      { timeout: 5000 },
+    );
+
+    await page.getByTestId('page5-tab-connectors').click();
+    await page.waitForSelector('[data-testid="page5-connectors-list"]', { timeout: 5000 });
+    const connectorCount = await page.locator('[data-testid^="connector-card-"]').count();
+    assert(connectorCount === 10, `Expected 10 connector cards, got ${connectorCount}`);
+    const gmailState = await page.getByTestId('connector-state-gmail').innerText();
+    const obsidianState = await page.getByTestId('connector-state-obsidian').innerText();
+    assert(gmailState === 'Not set up', `Expected gmail state "Not set up", got "${gmailState}"`);
+    assert(obsidianState === 'Not connected', `Expected obsidian state "Not connected", got "${obsidianState}"`);
 
     await page.getByTestId('page5-tab-models').click();
     await page.waitForSelector('[data-testid="page5-model-list"]', { timeout: 5000 });

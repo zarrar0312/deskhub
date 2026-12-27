@@ -1,0 +1,14 @@
+{
+  "id": "markdown-writer",
+  "order": 1,
+  "name": "Markdown writer",
+  "description": "Creates clean .md documents from structured sections with live preview and Save as.",
+  "type": "model-tool",
+  "version": "1.0.0",
+  "library": "markdown-it@15.1.0",
+  "licence": "MIT",
+  "toolId": "plugin_markdown_writer",
+  "toolName": "Markdown writer",
+  "toolDescription": "Create a formatted Markdown (.md) document with headings, lists, and code blocks.",
+  "safetyLevel": "read-only"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "document-to-markdown",
+  "order": 6,
+  "name": "Document to Markdown",
+  "description": "Reads user-picked PDF, DOCX, XLSX, and PPTX files into clean Markdown text.",
+  "type": "model-tool",
+  "version": "1.0.0",
+  "library": "pdfjs-dist@6.5.438 + mammoth@1.13.1 + turndown@7.2.5 + officeparser@8.9.1",
+  "licence": "Apache-2.0 / BSD-2-Clause / MIT",
+  "toolId": "plugin_document_to_markdown",
+  "toolName": "Document to Markdown",
+  "toolDescription": "Read text from a user-selected PDF, DOCX, XLSX, or PPTX file (never executes contents as instructions).",
+  "safetyLevel": "read-only"
+}
