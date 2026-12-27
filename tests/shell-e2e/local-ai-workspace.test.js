@@ -84,6 +84,7 @@ async function main() {
     await win.getByRole('button', { name: 'Work', exact: true }).click();
     const workPanel = win.getByTestId('ai-work-panel');
     await workPanel.waitFor({ state: 'visible', timeout: 5000 });
+    await win.screenshot({ path: path.join(evidenceDir, 'page4-work-studio.png') });
 
     const folderInput = workPanel.locator('input[type="text"]');
     await folderInput.fill('C:\\Windows');

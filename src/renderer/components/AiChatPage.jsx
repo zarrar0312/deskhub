@@ -1,19 +1,65 @@
-// Desk Hub Page 4: Local AI Workspace (Chat, Work, Models, Memory/LTM, Vision, Dictate, Speak, Capture).
+// Desk Hub Page 4: Local AI Workspace (Redesigned Chat Hero + Dark Work Studio + Call, Models, Memory/LTM, Vision, Tools, Skills).
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import md from '../../shared/markdown/index.js';
 import { computeContextGauge } from '../../ai/ui/chat-controller.js';
 import { startMicRecorder } from '../../ai/ui/audio-dictate.js';
+import { useApp } from '../state/AppContext.jsx';
 import AiWorkPanel from './AiWorkPanel.jsx';
 import AiDataDrawer from './AiDataDrawer.jsx';
 import AiCallScreen from './AiCallScreen.jsx';
 import AiSpeedMeter from './AiSpeedMeter.jsx';
 
+const STARTER_SUGGESTIONS = [
+  'Explain this code',
+  'Summarise this file',
+  'Help me debug',
+  'Build a plan',
+];
+
+function formatRelativeTime(isoOrMs) {
+  if (!isoOrMs) return 'Recent';
+  const ts = typeof isoOrMs === 'number' ? isoOrMs : Date.parse(isoOrMs);
+  if (!Number.isFinite(ts)) return 'Recent';
+  const diffMin = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+  if (diffMin < 1) return 'Just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return `${Math.floor(diffHr / 24)}d ago`;
+}
+
+function conversationGlyph(title = '') {
+  const t = String(title).toLowerCase();
+  if (t.includes('code') || t.includes('python') || t.includes('js') || t.includes('bug') || t.includes('script')) return '</>';
+  if (t.includes('plan') || t.includes('doc') || t.includes('summary') || t.includes('deskhub')) return '▤';
+  return '✦';
+}
+
 export default function AiChatPage({ onSwitchMode, initialMode = 'chat' }) {
+  let appCtx = null;
+  try { appCtx = useApp(); } catch {}
+  const appState = appCtx?.state || null;
+
+  const activeUserName = useMemo(() => {
+    const authMeta = appState?.authSession?.user?.user_metadata;
+    const raw =
+      authMeta?.given_name ||
+      authMeta?.full_name ||
+      authMeta?.name ||
+      appState?.profiles?.find((p) => p.id === appState?.currentProfileId)?.name ||
+      appState?.profiles?.[0]?.name ||
+      '';
+    const first = String(raw).trim().split(/\s+/)[0] || '';
+    if (!first || first.toLowerCase() === 'guest' || first.toLowerCase() === 'me') return '';
+    return first;
+  }, [appState?.authSession, appState?.profiles, appState?.currentProfileId]);
+
   const [activeMode, setActiveMode] = useState(initialMode === 'work' ? 'work' : 'chat');
   const [status, setStatus] = useState(null);
   const [conversations, setConversations] = useState([]);
   const [convSearch, setConvSearch] = useState('');
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeConvId, setActiveConvId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [artifacts, setArtifacts] = useState([]);
@@ -27,7 +73,7 @@ export default function AiChatPage({ onSwitchMode, initialMode = 'chat' }) {
   const [callStatus, setCallStatus] = useState('listening');
   const [input, setInput] = useState('');
   const [pendingImages, setPendingImages] = useState([]);
-  const [attachedTexts, setAttachedTexts] = useState([]); // [{ name, content }]
+  const [attachedTexts, setAttachedTexts] = useState([]);
   const [streamingReqId, setStreamingReqId] = useState(null);
   const [streamBuffer, setStreamBuffer] = useState('');
   const [highOfferVisible, setHighOfferVisible] = useState(false);
@@ -58,11 +104,12 @@ export default function AiChatPage({ onSwitchMode, initialMode = 'chat' }) {
   const [skillPicker, setSkillPicker] = useState({ cap: 3, selectedCount: 0, selectedSkills: [], skills: [] });
   const [toolMenuOpen, setToolMenuOpen] = useState(false);
   const [skillMenuOpen, setSkillMenuOpen] = useState(false);
-  const [overCapModal, setOverCapModal] = useState(null); // { nextTag, cap, selectedTools, groups }
+  const [overCapModal, setOverCapModal] = useState(null);
   const bottomRef = useRef(null);
   const browserSlotRef = useRef(null);
   const streamBufRef = useRef('');
   const fileInputRef = useRef(null);
+  const composerInputRef = useRef(null);
   const micRef = useRef(null);
 
   useEffect(() => {
@@ -106,9 +153,6 @@ export default function AiChatPage({ onSwitchMode, initialMode = 'chat' }) {
     if (st.ok) setStatus(st.data);
     if (convs.ok) {
       setConversations(convs.data.conversations || []);
-      if (!activeConvId && convs.data.conversations?.length > 0) {
-        setActiveConvId(convs.data.conversations[0].id);
-      }
     }
     if (arts.ok) setArtifacts(arts.data.artifacts || []);
     refreshChatModels();
@@ -142,7 +186,9 @@ export default function AiChatPage({ onSwitchMode, initialMode = 'chat' }) {
 
   useEffect(() => {
     const off = window.deskhub.events.onAiStream?.((ev) => {
-      if (ev && (ev.kind === 'mcpState' || ev.kind === 'skillsState')) refreshPickers();
+      if (ev && (ev.kind === 'mcpState' || ev.kind === 'skillsState' || ev.kind === 'pluginsState' || ev.kind === 'connectorsState')) {
+        refreshPickers();
+      }
     });
     return () => { if (typeof off === 'function') off(); };
   }, [activeConvId, selectedModel]);
@@ -277,13 +323,11 @@ export default function AiChatPage({ onSwitchMode, initialMode = 'chat' }) {
   }, [conversations, convSearch]);
 
   const startNewChat = async () => {
-    const res = await window.deskhub.ai.conversationCreate({ title: 'New chat', mode: 'chat', effort, modelRole: selectedModel || 'chat-default' });
-    if (res.ok && res.data.conversation) {
-      setActiveConvId(res.data.conversation.id);
-      setMessages([]);
-      setLastUsage({ prompt_tokens: 0, completion_tokens: 0 });
-      await refreshAll();
-    }
+    setActiveConvId(null);
+    setMessages([]);
+    setLastUsage({ prompt_tokens: 0, completion_tokens: 0 });
+    setDrawerOpen(false);
+    composerInputRef.current?.focus();
   };
 
   const sendMessageList = async (historyList, convIdOverride = null) => {
@@ -409,14 +453,131 @@ export default function AiChatPage({ onSwitchMode, initialMode = 'chat' }) {
     }
   };
 
-  return (
-    <div className="ai-workspace" data-testid="ai-workspace">
-      <div className="ai-host-bar">
-        <div className="ai-host-group">
-          <div className="ai-seg" role="tablist" aria-label="AI workspace mode">
-            <button type="button" className={`ai-seg-btn${activeMode === 'chat' ? ' active' : ''}`} onClick={() => { setActiveMode('chat'); onSwitchMode?.('chat'); }}>Chat</button>
-            <button type="button" className={`ai-seg-btn${activeMode === 'work' ? ' active' : ''}`} onClick={() => { setActiveMode('work'); onSwitchMode?.('work'); }}>Work</button>
-          </div>
+  const renderComposerCard = () => (
+    <div className="ai-composer-pill-shell">
+      {(pendingImages.length > 0 || attachedTexts.length > 0) && (
+        <div className="ai-host-group" style={{ fontSize: 12, padding: '2px 4px', flexWrap: 'wrap' }}>
+          {pendingImages.length > 0 && <span>{pendingImages.length} image(s) attached (EXIF stripped)</span>}
+          {attachedTexts.map((t) => <span key={t.name}>File: {t.name}</span>)}
+          <button type="button" className="ai-recent-link" onClick={() => { setPendingImages([]); setAttachedTexts([]); }}>Clear</button>
+        </div>
+      )}
+
+      <div className="ai-composer-pill-main">
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept=".png,.jpg,.jpeg,.webp,.txt,.md,.json,.csv,.js,.ts,.jsx,.tsx,.py,.mp4,.mov"
+          style={{ display: 'none' }}
+          onChange={handleFileAttach}
+        />
+        <button
+          type="button"
+          className="ai-composer-icon-btn"
+          onClick={() => fileInputRef.current?.click()}
+          title="Attach image or text file"
+          aria-label="Attach"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+          </svg>
+        </button>
+
+        <textarea
+          ref={composerInputRef}
+          className="ai-pill-textarea"
+          rows={1}
+          placeholder={callActive ? 'Call mode active — speak or type...' : 'Ask a question or request something...'}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              handleSend();
+            }
+          }}
+        />
+
+        <button
+          type="button"
+          className={`ai-composer-icon-btn${micState.recording ? ' recording' : ''}`}
+          onClick={handleToggleMic}
+          title={micState.recording ? `Stop dictation (${micState.seconds}s)` : 'Dictate speech locally'}
+          aria-label={micState.recording ? `Stop (${micState.seconds}s)` : 'Mic'}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+            <line x1="12" x2="12" y1="19" y2="22" />
+          </svg>
+        </button>
+
+        {streamingReqId ? (
+          <button type="button" className="ai-send-circle-btn stop" onClick={handleStop} aria-label="Stop" title="Stop generating">
+            ■
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="ai-send-circle-btn"
+            onClick={handleSend}
+            disabled={!input.trim() && pendingImages.length === 0 && attachedTexts.length === 0}
+            aria-label="Send"
+            title="Send message"
+          >
+            &rarr;
+          </button>
+        )}
+      </div>
+
+      <div className="ai-composer-toolbar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <select
+            className="ai-model-picker"
+            data-testid="chat-model-picker"
+            aria-label="Chat model"
+            disabled={Boolean(streamingReqId) || chatModels.length === 0}
+            value={selectedModel}
+            onFocus={() => refreshChatModels()}
+            onChange={async (e) => {
+              const nextTag = e.target.value;
+              const nextMeta = chatModels.find((m) => m.tag === nextTag);
+              setSelectedModel(nextTag);
+              setActiveModelLabel(nextTag);
+              try { localStorage.setItem('deskhub.lastModelTag', nextTag); } catch {}
+              if (activeConvId) {
+                await window.deskhub.ai.conversationSetModel?.({ id: activeConvId, modelRole: nextTag });
+              }
+              const tp = await window.deskhub.ai.toolPickerState?.({
+                projectId: activeConvId || 'default',
+                modelTag: nextTag,
+                capabilities: nextMeta?.capabilities || null,
+              });
+              if (tp && tp.ok) {
+                setToolPicker(tp.data);
+                if (tp.data.overCap) {
+                  setOverCapModal({
+                    nextTag,
+                    capabilities: nextMeta?.capabilities || null,
+                    cap: tp.data.cap,
+                    selectedTools: [...tp.data.selectedTools],
+                    groups: tp.data.groups,
+                  });
+                }
+              }
+              refreshPickers(activeConvId || 'default', nextTag);
+            }}
+          >
+            {chatModels.length === 0 ? (
+              <option value="">No models downloaded</option>
+            ) : (
+              chatModels.map((m) => (
+                <option key={m.tag} value={m.tag}>{m.tag}</option>
+              ))
+            )}
+          </select>
+
           <div className="ai-seg" role="group" aria-label="Thinking effort">
             {['low', 'medium', 'high'].map((lvl) => (
               <button key={lvl} type="button" className={`ai-seg-btn${effort === lvl ? ' active' : ''}`} onClick={() => setEffort(lvl)}>
@@ -424,507 +585,557 @@ export default function AiChatPage({ onSwitchMode, initialMode = 'chat' }) {
               </button>
             ))}
           </div>
-          <button type="button" className="button" onClick={() => setModelsOpen((v) => !v)}>Models</button>
-          <button type="button" className="button" onClick={() => setMemoryOpen(true)}>Memory &amp; Data</button>
-        </div>
 
-        <div className="ai-host-group">
-          <span className="ai-gauge-pill" data-testid="ai-ram-usage">{ramLabel}</span>
-          <span
-            className={`ai-gauge-pill${gauge.nearLimit ? ' warn' : ''}`}
-            style={{ color: gauge.percent >= 90 ? 'var(--danger, #c44)' : gauge.percent >= 70 ? 'var(--warning, #b70)' : undefined }}
-            title="8,192 tokens is about 12 to 15 pages."
-          >
-            Context: {gauge.percent}%
-          </span>
-          {activeConvId && (
-            <>
-              <button
-                type="button"
-                className="button"
-                onClick={async () => {
-                  const res = await window.deskhub.ai.captureChat({ conversationId: activeConvId });
-                  setNotice(res.ok ? 'Saved local chat to Library under This computer > Local AI.' : (res.error || 'Could not capture chat.'));
-                }}
-              >
-                Capture
-              </button>
-              <button
-                type="button"
-                className="button"
-                onClick={async () => {
-                  const res = await window.deskhub.ai.compactConversation({ conversationId: activeConvId });
-                  if (res.ok && res.data?.conversation) {
-                    setActiveConvId(res.data.conversation.id);
-                    setNotice('Started a fresh chat with summary.');
-                    refreshAll();
-                  }
-                }}
-              >
-                Compact
-              </button>
-            </>
-          )}
           <button
             type="button"
-            className={`button${callActive ? ' primary' : ''}`}
-            onClick={() => {
-              setCallActive((v) => !v);
-              setSpeakEnabled((prev) => (!callActive ? true : prev));
-            }}
+            className="ai-pill-btn"
+            data-testid="chat-tool-picker-btn"
+            disabled={!toolPicker.supportsTools}
+            title={!toolPicker.supportsTools ? toolPicker.disabledReason : 'Choose active tools for this chat'}
+            onClick={() => { setSkillMenuOpen(false); setToolMenuOpen((v) => !v); refreshPickers(); }}
           >
-            {callActive ? 'End Call' : 'Call Mode'}
+            {toolPicker.supportsTools ? `Tools (${toolPicker.selectedCount} of ${toolPicker.cap})` : 'Tools (unsupported)'}
           </button>
-          <label className="ai-host-group" style={{ fontSize: 'var(--size-caption)', cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={speakEnabled}
-              onChange={(e) => {
-                setSpeakEnabled(e.target.checked);
-                if (!e.target.checked) {
-                  window.deskhub.ai.speechStop();
-                  try { window.speechSynthesis?.cancel(); } catch {}
-                }
-              }}
-            />
-            Speak
-          </label>
+
+          <button
+            type="button"
+            className="ai-pill-btn"
+            data-testid="chat-skill-picker-btn"
+            title="Choose active skills for this chat"
+            onClick={() => { setToolMenuOpen(false); setSkillMenuOpen((v) => !v); refreshPickers(); }}
+          >
+            {`Skills (${skillPicker.selectedCount} of ${skillPicker.cap})`}
+          </button>
         </div>
+
+        <label className="ai-host-group" style={{ fontSize: 12, color: 'var(--text-muted)', cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={speakEnabled}
+            onChange={(e) => {
+              setSpeakEnabled(e.target.checked);
+              if (!e.target.checked) {
+                window.deskhub.ai.speechStop();
+                try { window.speechSynthesis?.cancel(); } catch {}
+              }
+            }}
+          />
+          Speak
+        </label>
+
+        {toolMenuOpen && (
+          <div
+            role="dialog"
+            aria-label="Tool picker"
+            data-testid="chat-tool-picker-menu"
+            style={{ position: 'absolute', bottom: '100%', left: 0, marginBottom: 8, minWidth: 300, maxWidth: 420, maxHeight: 280, overflowY: 'auto', padding: 10, borderRadius: 12, background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: '0 10px 28px rgba(0,0,0,0.16)', zIndex: 40 }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <strong style={{ fontSize: 12 }}>Tools ({toolPicker.selectedCount} of {toolPicker.cap})</strong>
+              <button type="button" className="icon-button" aria-label="Close" onClick={() => setToolMenuOpen(false)}>×</button>
+            </div>
+            {toolPicker.groups.length === 0 ? (
+              <p className="muted" style={{ fontSize: 12, margin: 0 }}>Enable an MCP server, Plugin tool, or Connector in AI Models to pick tools here.</p>
+            ) : (
+              toolPicker.groups.map((grp) => (
+                <div key={grp.serverId} style={{ marginBottom: 8 }}>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>{grp.serverName}</div>
+                  {grp.tools.map((t) => {
+                    const checked = toolPicker.selectedTools.includes(t.key);
+                    const atCap = !checked && toolPicker.selectedCount >= toolPicker.cap;
+                    return (
+                      <label key={t.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '3px 0', fontSize: 12, cursor: atCap ? 'not-allowed' : 'pointer', opacity: atCap ? 0.55 : 1 }}>
+                        <span>{t.name}{t.safetyLevel === 'confirm' || t.safetyLevel === 'needs-confirm' ? ' *' : ''}</span>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={atCap}
+                          onChange={async () => {
+                            const next = checked
+                              ? toolPicker.selectedTools.filter((k) => k !== t.key)
+                              : [...toolPicker.selectedTools, t.key];
+                            const modelMeta = chatModels.find((m) => m.tag === selectedModel);
+                            const res = await window.deskhub.ai.toolPickerSet?.({
+                              projectId: activeConvId || 'default',
+                              selectedTools: next,
+                              modelTag: selectedModel,
+                              capabilities: modelMeta?.capabilities || null,
+                            });
+                            if (res && res.ok && res.data?.state) setToolPicker(res.data.state);
+                            else if (res && !res.ok) setNotice(res.error || 'Could not update tools.');
+                          }}
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {skillMenuOpen && (
+          <div
+            role="dialog"
+            aria-label="Skill picker"
+            data-testid="chat-skill-picker-menu"
+            style={{ position: 'absolute', bottom: '100%', left: 120, marginBottom: 8, minWidth: 280, maxWidth: 380, maxHeight: 260, overflowY: 'auto', padding: 10, borderRadius: 12, background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: '0 10px 28px rgba(0,0,0,0.16)', zIndex: 40 }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <strong style={{ fontSize: 12 }}>Skills ({skillPicker.selectedCount} of {skillPicker.cap})</strong>
+              <button type="button" className="icon-button" aria-label="Close" onClick={() => setSkillMenuOpen(false)}>×</button>
+            </div>
+            {skillPicker.skills.length === 0 ? (
+              <p className="muted" style={{ fontSize: 12, margin: 0 }}>Enable skills in AI Models &rarr; Skills to pick them here.</p>
+            ) : (
+              skillPicker.skills.map((sk) => {
+                const checked = skillPicker.selectedSkills.includes(sk.name);
+                const atCap = !checked && skillPicker.selectedCount >= skillPicker.cap;
+                return (
+                  <label key={sk.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 0', fontSize: 12, cursor: atCap ? 'not-allowed' : 'pointer', opacity: atCap ? 0.55 : 1 }}>
+                    <span>{sk.title || sk.name}</span>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={atCap}
+                      onChange={async () => {
+                        const next = checked
+                          ? skillPicker.selectedSkills.filter((n) => n !== sk.name)
+                          : [...skillPicker.selectedSkills, sk.name];
+                        const res = await window.deskhub.ai.skillPickerSet?.({
+                          projectId: activeConvId || 'default',
+                          selectedSkills: next,
+                          modelTag: selectedModel,
+                        });
+                        if (res && res.ok && res.data?.state) setSkillPicker(res.data.state);
+                        else if (res && !res.ok) setNotice(res.error || 'Could not update skills.');
+                      }}
+                    />
+                  </label>
+                );
+              })
+            )}
+          </div>
+        )}
       </div>
+    </div>
+  );
 
-      {gauge.percent >= 80 && activeConvId && (
-        <div className="ai-banner-inline">
-          <span>This chat is getting full. Start a new chat for a new topic — one topic per chat works best.</span>
-          <div className="ai-host-group">
-            <button type="button" className="button" onClick={startNewChat}>New chat</button>
-            <button
-              type="button"
-              className="button primary"
-              onClick={async () => {
-                const res = await window.deskhub.ai.compactConversation({ conversationId: activeConvId });
-                if (res.ok && res.data?.conversation) { setActiveConvId(res.data.conversation.id); refreshAll(); }
-              }}
-            >
-              New chat with summary
-            </button>
-          </div>
-        </div>
-      )}
+  const isLandingView = activeMode === 'chat' && !callActive && messages.length === 0 && !streamBuffer && !activeConvId;
 
-      {highOfferVisible && (
-        <div className="ai-banner-inline">
-          <span>Deep Thinking model (`qwen3:4b-thinking`, 2.5 GB) is not installed yet — using Fast Chat for now.</span>
-          <div className="ai-host-group">
-            <button type="button" className="button primary" onClick={() => handlePullModel('chat-high')} disabled={Boolean(pullingModel)}>Download Deep Thinking</button>
-            <button type="button" className="button" onClick={() => setHighOfferVisible(false)}>Dismiss</button>
-          </div>
-        </div>
-      )}
-
-      {notice && (
-        <div className="ai-banner-inline">
-          <span>{notice}</span>
-          <button type="button" className="button" onClick={() => setNotice('')}>Close</button>
-        </div>
-      )}
-
+  return (
+    <div className="ai-workspace-redesigned" data-testid="ai-workspace">
       {activeMode === 'work' ? (
-        <AiWorkPanel />
-      ) : callActive ? (
-        <AiCallScreen
-          callState={callStatus}
-          muted={callMuted}
-          speakEnabled={speakEnabled}
-          modelLabel={activeModelLabel}
-          captions={messages}
-          audioLevel={micState.recording ? 0.65 : 0.15}
-          onToggleMute={() => setCallMuted((v) => !v)}
-          onToggleSpeak={() => setSpeakEnabled((v) => !v)}
-          onOpenSettings={() => setMemoryOpen(true)}
-          onEndCall={() => {
-            setCallActive(false);
-            setCallMuted(false);
-            setCallStatus('listening');
-            window.deskhub.ai.speechStop();
-            try { window.speechSynthesis?.cancel(); } catch {}
+        <AiWorkPanel
+          onBackToChat={() => {
+            setActiveMode('chat');
+            onSwitchMode?.('chat');
           }}
         />
       ) : (
-        <div className="ai-body">
-          <aside className="ai-drawer" aria-label="Local AI conversations">
-            <button type="button" className="button primary" onClick={startNewChat}>+ New Chat</button>
-            <input
-              type="text"
-              className="input"
-              placeholder="Search chats..."
-              value={convSearch}
-              onChange={(e) => setConvSearch(e.target.value)}
+        <div className="ai-chat-surface">
+          <svg className="ai-hero-glow" viewBox="0 0 500 360" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="dhGlow" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#93a59d" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="#93a59d" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path d="M90 10C220 90 310 60 495 190V0H90V10Z" fill="url(#dhGlow)" />
+          </svg>
+
+          <header className="ai-chat-topbar">
+            <div className="ai-chat-topbar-left">
+              <div className="ai-chat-brand-row">
+                <div>
+                  <h1 className="ai-chat-title">Local AI</h1>
+                  <p className="ai-chat-subtitle">Chat with your AI assistant</p>
+                </div>
+                <div className="ai-mode-pill" role="tablist" aria-label="AI workspace mode">
+                  <button
+                    type="button"
+                    className={`ai-mode-pill-btn${activeMode === 'chat' ? ' active' : ''}`}
+                    onClick={() => { setActiveMode('chat'); onSwitchMode?.('chat'); }}
+                  >
+                    Chat
+                  </button>
+                  <button
+                    type="button"
+                    className={`ai-mode-pill-btn${activeMode === 'work' ? ' active' : ''}`}
+                    onClick={() => { setActiveMode('work'); onSwitchMode?.('work'); }}
+                  >
+                    Work
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="ai-topbar-utilities">
+              <span className="ai-gauge-pill" data-testid="ai-ram-usage">{ramLabel}</span>
+              <span
+                className={`ai-gauge-pill${gauge.nearLimit ? ' warn' : ''}`}
+                title="8,192 tokens is about 12 to 15 pages."
+              >
+                Context: {gauge.percent}%
+              </span>
+              {activeConvId && (
+                <>
+                  <button type="button" className="ai-pill-btn" onClick={startNewChat}>+ New Chat</button>
+                  <button
+                    type="button"
+                    className="ai-pill-btn"
+                    onClick={async () => {
+                      const res = await window.deskhub.ai.captureChat({ conversationId: activeConvId });
+                      setNotice(res.ok ? 'Saved local chat to Library under This computer > Local AI.' : (res.error || 'Could not capture chat.'));
+                    }}
+                  >
+                    Capture
+                  </button>
+                  <button
+                    type="button"
+                    className="ai-pill-btn"
+                    onClick={async () => {
+                      const res = await window.deskhub.ai.compactConversation({ conversationId: activeConvId });
+                      if (res.ok && res.data?.conversation) {
+                        setActiveConvId(res.data.conversation.id);
+                        setNotice('Started a fresh chat with summary.');
+                        refreshAll();
+                      }
+                    }}
+                  >
+                    Compact
+                  </button>
+                </>
+              )}
+              <button type="button" className="ai-pill-btn" onClick={() => setModelsOpen((v) => !v)}>Models</button>
+              <button type="button" className="ai-pill-btn" onClick={() => setMemoryOpen(true)}>Memory &amp; Data</button>
+              <button
+                type="button"
+                className={`ai-pill-btn${callActive ? ' active' : ''}`}
+                onClick={() => {
+                  setCallActive((v) => !v);
+                  setSpeakEnabled((prev) => (!callActive ? true : prev));
+                }}
+              >
+                {callActive ? 'End Call' : 'Call Mode'}
+              </button>
+              <button
+                type="button"
+                className="ai-pill-btn"
+                onClick={() => setDrawerOpen((v) => !v)}
+                aria-label="Toggle conversations list"
+                title="Conversations history"
+              >
+                Chats ({conversations.length})
+              </button>
+            </div>
+          </header>
+
+          {gauge.percent >= 80 && activeConvId && (
+            <div className="ai-banner-inline">
+              <span>This chat is getting full. Start a new chat for a new topic — one topic per chat works best.</span>
+              <div className="ai-host-group">
+                <button type="button" className="button" onClick={startNewChat}>New chat</button>
+                <button
+                  type="button"
+                  className="button primary"
+                  onClick={async () => {
+                    const res = await window.deskhub.ai.compactConversation({ conversationId: activeConvId });
+                    if (res.ok && res.data?.conversation) { setActiveConvId(res.data.conversation.id); refreshAll(); }
+                  }}
+                >
+                  New chat with summary
+                </button>
+              </div>
+            </div>
+          )}
+
+          {highOfferVisible && (
+            <div className="ai-banner-inline">
+              <span>Deep Thinking model (`qwen3:4b-thinking`, 2.5 GB) is not installed yet — using Fast Chat for now.</span>
+              <div className="ai-host-group">
+                <button type="button" className="button primary" onClick={() => handlePullModel('chat-high')} disabled={Boolean(pullingModel)}>Download Deep Thinking</button>
+                <button type="button" className="button" onClick={() => setHighOfferVisible(false)}>Dismiss</button>
+              </div>
+            </div>
+          )}
+
+          {notice && (
+            <div className="ai-banner-inline">
+              <span>{notice}</span>
+              <button type="button" className="button" onClick={() => setNotice('')}>Close</button>
+            </div>
+          )}
+
+          {callActive ? (
+            <AiCallScreen
+              callState={callStatus}
+              muted={callMuted}
+              speakEnabled={speakEnabled}
+              modelLabel={activeModelLabel}
+              captions={messages}
+              audioLevel={micState.recording ? 0.65 : 0.15}
+              onToggleMute={() => setCallMuted((v) => !v)}
+              onToggleSpeak={() => setSpeakEnabled((v) => !v)}
+              onOpenSettings={() => setMemoryOpen(true)}
+              onEndCall={() => {
+                setCallActive(false);
+                setCallMuted(false);
+                setCallStatus('listening');
+                window.deskhub.ai.speechStop();
+                try { window.speechSynthesis?.cancel(); } catch {}
+              }}
             />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, overflowY: 'auto' }}>
-              {visibleConversations.map((c) => (
-                <div key={c.id} className={`ai-conv-item${c.id === activeConvId ? ' active' : ''}`} onClick={() => setActiveConvId(c.id)}>
-                  <span className="ai-conv-title">{c.pinned ? '★ ' : ''}{c.title}</span>
-                  <span className="ai-host-group" style={{ gap: 2 }}>
+          ) : isLandingView && !drawerOpen ? (
+            <div className="ai-home-scroll">
+              <div className="ai-home-inner">
+                <div className="ai-sparkle-box" aria-hidden="true">✦</div>
+                <h2 className="ai-hero-heading">
+                  {activeUserName ? `Hello, ${activeUserName}` : 'Hello, ready when you are'}
+                </h2>
+                <p className="ai-hero-caption">Ask anything, explore ideas, get things done.</p>
+
+                {renderComposerCard()}
+
+                <div className="ai-suggestion-chips">
+                  {STARTER_SUGGESTIONS.map((promptText) => (
                     <button
+                      key={promptText}
                       type="button"
-                      className="icon-button"
-                      aria-label={c.pinned ? 'Unpin chat' : 'Pin chat'}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        window.deskhub.ai.conversationPin({ id: c.id, pinned: !c.pinned }).then(refreshAll);
+                      className="ai-suggestion-chip"
+                      onClick={() => {
+                        setInput(promptText);
+                        composerInputRef.current?.focus();
                       }}
                     >
-                      {c.pinned ? '★' : '☆'}
+                      {promptText}
                     </button>
+                  ))}
+                </div>
+
+                <div className="ai-recent-wrap">
+                  <div className="ai-recent-head">
+                    <h3 className="ai-recent-title">Recent Conversations</h3>
+                    <button type="button" className="ai-recent-link" onClick={() => setDrawerOpen(true)}>
+                      See all &rarr;
+                    </button>
+                  </div>
+
+                  {conversations.length === 0 ? (
+                    <div className="ai-recent-row" onClick={() => composerInputRef.current?.focus()}>
+                      <div className="ai-recent-row-left">
+                        <span className="ai-recent-icon">✦</span>
+                        <span className="ai-recent-name">No saved conversations yet — ask anything above to begin locally</span>
+                      </div>
+                      <span className="ai-recent-meta">Private 127.0.0.1</span>
+                    </div>
+                  ) : (
+                    <div className="ai-recent-list">
+                      {conversations.slice(0, 4).map((c) => (
+                        <div
+                          key={c.id}
+                          className="ai-recent-row"
+                          onClick={() => setActiveConvId(c.id)}
+                        >
+                          <div className="ai-recent-row-left">
+                            <span className="ai-recent-icon">{conversationGlyph(c.title)}</span>
+                            <span className="ai-recent-name">{c.pinned ? '★ ' : ''}{c.title}</span>
+                          </div>
+                          <div className="ai-recent-meta">
+                            <span>{formatRelativeTime(c.updated_at || c.created_at)}</span>
+                            <button
+                              type="button"
+                              className="icon-button"
+                              aria-label="Delete conversation"
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                await window.deskhub.ai.conversationDelete(c.id);
+                                if (activeConvId === c.id) setActiveConvId(null);
+                                refreshAll();
+                              }}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="ai-body">
+              {drawerOpen && (
+                <aside className="ai-drawer" aria-label="Local AI conversations">
+                  <button type="button" className="button primary" onClick={startNewChat}>+ New Chat</button>
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="Search chats..."
+                    value={convSearch}
+                    onChange={(e) => setConvSearch(e.target.value)}
+                  />
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, overflowY: 'auto' }}>
+                    {visibleConversations.map((c) => (
+                      <div key={c.id} className={`ai-conv-item${c.id === activeConvId ? ' active' : ''}`} onClick={() => setActiveConvId(c.id)}>
+                        <span className="ai-conv-title">{c.pinned ? '★ ' : ''}{c.title}</span>
+                        <span className="ai-host-group" style={{ gap: 2 }}>
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label={c.pinned ? 'Unpin chat' : 'Pin chat'}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              window.deskhub.ai.conversationPin({ id: c.id, pinned: !c.pinned }).then(refreshAll);
+                            }}
+                          >
+                            {c.pinned ? '★' : '☆'}
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label="Delete conversation"
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              await window.deskhub.ai.conversationDelete(c.id);
+                              if (activeConvId === c.id) setActiveConvId(null);
+                              refreshAll();
+                            }}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="ai-artifacts-strip">
+                    <div style={{ fontSize: 'var(--size-caption)', color: 'var(--text-muted)', marginBottom: 4 }}>Recent Artifacts</div>
+                    {artifacts.length === 0
+                      ? <div style={{ fontSize: 'var(--size-caption)', color: 'var(--text-muted)' }}>None yet.</div>
+                      : artifacts.slice(0, 5).map((a) => (
+                        <div key={a.id} style={{ fontSize: 'var(--size-caption)', padding: '3px 0' }}>{a.title}</div>
+                      ))}
+                  </div>
+                </aside>
+              )}
+
+              <section className="ai-main-chat">
+                <div className="ai-messages" data-testid="ai-chat-messages">
+                  {messages.length === 0 && !streamBuffer && (
+                    <div className="muted" style={{ margin: 'auto', textAlign: 'center', maxWidth: 440 }}>
+                      <h2 style={{ marginBottom: 6 }}>Local AI Ready</h2>
+                      <p>Runs 100% locally on this PC via private Ollama (127.0.0.1). Zero data leaves your machine.</p>
+                    </div>
+                  )}
+
+                  {messages.map((m, idx) => (
+                    <div key={m.id} className={`ai-msg ${m.role}`}>
+                      <div className="ai-msg-head">
+                        <span>{m.role === 'user' ? 'You' : 'Local AI'}</span>
+                        <div className="ai-host-group">
+                          {m.role === 'user' && (
+                            <button
+                              type="button"
+                              className="button"
+                              style={{ padding: '2px 8px', fontSize: 11 }}
+                              onClick={() => {
+                                setInput(m.content);
+                                setMessages((prev) => prev.slice(0, idx));
+                              }}
+                            >
+                              Edit
+                            </button>
+                          )}
+                          <button type="button" className="button" style={{ padding: '2px 8px', fontSize: 11 }} onClick={() => window.deskhub.app.copyText(md.toRaw(m.content))}>
+                            Copy
+                          </button>
+                          {m.role === 'assistant' && (
+                            <>
+                              <button
+                                type="button"
+                                className="button"
+                                style={{ padding: '2px 8px', fontSize: 11 }}
+                                onClick={() => {
+                                  const blob = md.toFile(m.content, 'reply.md');
+                                  const url = URL.createObjectURL(blob);
+                                  const a = document.createElement('a');
+                                  a.href = url;
+                                  a.download = 'reply.md';
+                                  a.click();
+                                  setTimeout(() => URL.revokeObjectURL(url), 1000);
+                                }}
+                              >
+                                .md
+                              </button>
+                              <button type="button" className="button" style={{ padding: '2px 8px', fontSize: 11 }} onClick={() => speakText(m.content)}>
+                                Speak
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <div className="ai-msg-content" dangerouslySetInnerHTML={{ __html: md.render(m.content) }} />
+                    </div>
+                  ))}
+
+                  {streamBuffer && (
+                    <div className="ai-msg assistant">
+                      <div className="ai-msg-head"><span>Local AI (streaming...)</span></div>
+                      <div className="ai-msg-content" dangerouslySetInnerHTML={{ __html: md.renderStreaming(streamBuffer) }} />
+                    </div>
+                  )}
+                  <div ref={bottomRef} />
+                </div>
+
+                <div className="ai-thread-composer-wrap">
+                  {renderComposerCard()}
+                </div>
+              </section>
+
+              {browserPanelOpen && (
+                <aside className="ai-browser-panel" data-testid="ai-browser-panel" aria-label="Sandboxed AI browser">
+                  <div className="ai-browser-head">
+                    <div className="ai-browser-meta">
+                      <span className="ai-browser-title">
+                        {browserState.status === 'browsing' ? 'Browsing... ' : ''}{browserState.title || 'AI Browser'}
+                      </span>
+                      <span className="ai-browser-url">{browserState.url || 'Private memory session'}</span>
+                    </div>
+                    {browserState.status === 'browsing' && (
+                      <button type="button" className="button danger" style={{ height: 26, padding: '0 8px', fontSize: 12 }} onClick={handleStop}>
+                        Stop
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="icon-button"
-                      aria-label="Delete conversation"
-                      onClick={async (e) => {
-                        e.stopPropagation();
-                        await window.deskhub.ai.conversationDelete(c.id);
-                        if (activeConvId === c.id) setActiveConvId(null);
-                        refreshAll();
+                      aria-label="Close AI Browser"
+                      onClick={() => {
+                        window.deskhub.aiBrowser?.hide?.();
+                        setBrowserPanelOpen(false);
                       }}
                     >
                       ×
                     </button>
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <div className="ai-artifacts-strip">
-              <div style={{ fontSize: 'var(--size-caption)', color: 'var(--text-muted)', marginBottom: 4 }}>Recent Artifacts</div>
-              {artifacts.length === 0
-                ? <div style={{ fontSize: 'var(--size-caption)', color: 'var(--text-muted)' }}>None yet.</div>
-                : artifacts.slice(0, 5).map((a) => (
-                  <div key={a.id} style={{ fontSize: 'var(--size-caption)', padding: '3px 0' }}>{a.title}</div>
-                ))}
-            </div>
-          </aside>
-
-          <section className="ai-main-chat">
-            <div className="ai-messages" data-testid="ai-chat-messages">
-              {messages.length === 0 && !streamBuffer && (
-                <div className="muted" style={{ margin: 'auto', textAlign: 'center', maxWidth: 440 }}>
-                  <h2 style={{ marginBottom: 6 }}>Local AI Ready</h2>
-                  <p>Runs 100% locally on this PC via private Ollama (`127.0.0.1`). Zero data leaves your machine.</p>
-                </div>
-              )}
-
-              {messages.map((m, idx) => (
-                <div key={m.id} className={`ai-msg ${m.role}`}>
-                  <div className="ai-msg-head">
-                    <span>{m.role === 'user' ? 'You' : 'Local AI'}</span>
-                    <div className="ai-host-group">
-                      {m.role === 'user' && (
-                        <button
-                          type="button"
-                          className="button"
-                          style={{ padding: '2px 8px', fontSize: 11 }}
-                          onClick={() => {
-                            setInput(m.content);
-                            setMessages((prev) => prev.slice(0, idx));
-                          }}
-                        >
-                          Edit
-                        </button>
-                      )}
-                      <button type="button" className="button" style={{ padding: '2px 8px', fontSize: 11 }} onClick={() => window.deskhub.app.copyText(md.toRaw(m.content))}>
-                        Copy
-                      </button>
-                      {m.role === 'assistant' && (
-                        <>
-                          <button
-                            type="button"
-                            className="button"
-                            style={{ padding: '2px 8px', fontSize: 11 }}
-                            onClick={() => {
-                              const blob = md.toFile(m.content, 'reply.md');
-                              const url = URL.createObjectURL(blob);
-                              const a = document.createElement('a');
-                              a.href = url;
-                              a.download = 'reply.md';
-                              a.click();
-                              setTimeout(() => URL.revokeObjectURL(url), 1000);
-                            }}
-                          >
-                            .md
-                          </button>
-                          <button type="button" className="button" style={{ padding: '2px 8px', fontSize: 11 }} onClick={() => speakText(m.content)}>
-                            Speak
-                          </button>
-                        </>
-                      )}
-                    </div>
                   </div>
-                  <div className="ai-msg-content" dangerouslySetInnerHTML={{ __html: md.render(m.content) }} />
-                </div>
-              ))}
-
-              {streamBuffer && (
-                <div className="ai-msg assistant">
-                  <div className="ai-msg-head"><span>Local AI (streaming...)</span></div>
-                  <div className="ai-msg-content" dangerouslySetInnerHTML={{ __html: md.renderStreaming(streamBuffer) }} />
-                </div>
+                  <div className="ai-browser-viewport" ref={browserSlotRef} />
+                </aside>
               )}
-              <div ref={bottomRef} />
             </div>
+          )}
 
-            <div className="ai-composer-wrap">
-              {(pendingImages.length > 0 || attachedTexts.length > 0) && (
-                <div className="ai-host-group" style={{ marginBottom: 6, fontSize: 12, flexWrap: 'wrap' }}>
-                  {pendingImages.length > 0 && <span>{pendingImages.length} image(s) attached (EXIF stripped, routed to Vision)</span>}
-                  {attachedTexts.map((t) => <span key={t.name}>File: {t.name}</span>)}
-                  <button type="button" className="button" onClick={() => { setPendingImages([]); setAttachedTexts([]); }}>Clear</button>
-                </div>
-              )}
-              <div className="ai-composer-row">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  multiple
-                  accept=".png,.jpg,.jpeg,.webp,.txt,.md,.json,.csv,.js,.ts,.jsx,.tsx,.py,.mp4,.mov"
-                  style={{ display: 'none' }}
-                  onChange={handleFileAttach}
-                />
-                <button type="button" className="button" onClick={() => fileInputRef.current?.click()} title="Attach image or text file">Attach</button>
-                <button
-                  type="button"
-                  className={`button${micState.recording ? ' danger' : ''}`}
-                  onClick={handleToggleMic}
-                  title="Dictate speech locally via Whisper"
-                >
-                  {micState.recording ? `Stop (${micState.seconds}s)` : 'Mic'}
-                </button>
-                <textarea
-                  className="ai-textarea"
-                  placeholder={callActive ? 'Call mode active — speak or type...' : 'Ask Desk Hub Local AI anything...'}
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSend();
-                    }
-                  }}
-                />
-                {streamingReqId ? (
-                  <button type="button" className="button danger" onClick={handleStop}>Stop</button>
-                ) : (
-                  <button type="button" className="button primary" onClick={handleSend} disabled={!input.trim() && pendingImages.length === 0 && attachedTexts.length === 0}>Send</button>
-                )}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 6, gap: 8, flexWrap: 'wrap', position: 'relative' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <select
-                    className="ai-model-picker"
-                    data-testid="chat-model-picker"
-                    aria-label="Chat model"
-                    disabled={Boolean(streamingReqId) || chatModels.length === 0}
-                    value={selectedModel}
-                    onFocus={() => refreshChatModels()}
-                    onChange={async (e) => {
-                      const nextTag = e.target.value;
-                      const nextMeta = chatModels.find((m) => m.tag === nextTag);
-                      setSelectedModel(nextTag);
-                      setActiveModelLabel(nextTag);
-                      try { localStorage.setItem('deskhub.lastModelTag', nextTag); } catch {}
-                      if (activeConvId) {
-                        await window.deskhub.ai.conversationSetModel?.({ id: activeConvId, modelRole: nextTag });
-                      }
-                      const tp = await window.deskhub.ai.toolPickerState?.({
-                        projectId: activeConvId || 'default',
-                        modelTag: nextTag,
-                        capabilities: nextMeta?.capabilities || null,
-                      });
-                      if (tp && tp.ok) {
-                        setToolPicker(tp.data);
-                        if (tp.data.overCap) {
-                          setOverCapModal({
-                            nextTag,
-                            capabilities: nextMeta?.capabilities || null,
-                            cap: tp.data.cap,
-                            selectedTools: [...tp.data.selectedTools],
-                            groups: tp.data.groups,
-                          });
-                        }
-                      }
-                      refreshPickers(activeConvId || 'default', nextTag);
-                    }}
-                  >
-                    {chatModels.length === 0 ? (
-                      <option value="">No models downloaded</option>
-                    ) : (
-                      chatModels.map((m) => (
-                        <option key={m.tag} value={m.tag}>
-                          {m.tag}
-                        </option>
-                      ))
-                    )}
-                  </select>
-
-                  <button
-                    type="button"
-                    className="button"
-                    data-testid="chat-tool-picker-btn"
-                    disabled={!toolPicker.supportsTools}
-                    title={!toolPicker.supportsTools ? toolPicker.disabledReason : 'Choose active MCP tools for this chat'}
-                    onClick={() => { setSkillMenuOpen(false); setToolMenuOpen((v) => !v); refreshPickers(); }}
-                  >
-                    {toolPicker.supportsTools ? `Tools (${toolPicker.selectedCount} of ${toolPicker.cap})` : 'Tools (unsupported)'}
-                  </button>
-
-                  <button
-                    type="button"
-                    className="button"
-                    data-testid="chat-skill-picker-btn"
-                    title="Choose active skills for this chat"
-                    onClick={() => { setToolMenuOpen(false); setSkillMenuOpen((v) => !v); refreshPickers(); }}
-                  >
-                    {`Skills (${skillPicker.selectedCount} of ${skillPicker.cap})`}
-                  </button>
-                </div>
-
-                {toolMenuOpen && (
-                  <div
-                    role="dialog"
-                    aria-label="Tool picker"
-                    data-testid="chat-tool-picker-menu"
-                    style={{ position: 'absolute', bottom: '100%', left: 0, marginBottom: 6, minWidth: 300, maxWidth: 420, maxHeight: 280, overflowY: 'auto', padding: 10, borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: '0 8px 24px rgba(0,0,0,0.2)', zIndex: 40 }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                      <strong style={{ fontSize: 12 }}>Tools ({toolPicker.selectedCount} of {toolPicker.cap})</strong>
-                      <button type="button" className="icon-button" aria-label="Close" onClick={() => setToolMenuOpen(false)}>×</button>
-                    </div>
-                    {toolPicker.groups.length === 0 ? (
-                      <p className="muted" style={{ fontSize: 12, margin: 0 }}>Enable an MCP server, Plugin tool, or Connector in AI Models to pick tools here.</p>
-                    ) : (
-                      toolPicker.groups.map((grp) => (
-                        <div key={grp.serverId} style={{ marginBottom: 8 }}>
-                          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>{grp.serverName}</div>
-                          {grp.tools.map((t) => {
-                            const checked = toolPicker.selectedTools.includes(t.key);
-                            const atCap = !checked && toolPicker.selectedCount >= toolPicker.cap;
-                            return (
-                              <label key={t.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '3px 0', fontSize: 12, cursor: atCap ? 'not-allowed' : 'pointer', opacity: atCap ? 0.55 : 1 }}>
-                                <span>{t.name}{t.safetyLevel === 'confirm' ? ' *' : ''}</span>
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  disabled={atCap}
-                                  onChange={async () => {
-                                    const next = checked
-                                      ? toolPicker.selectedTools.filter((k) => k !== t.key)
-                                      : [...toolPicker.selectedTools, t.key];
-                                    const modelMeta = chatModels.find((m) => m.tag === selectedModel);
-                                    const res = await window.deskhub.ai.toolPickerSet?.({
-                                      projectId: activeConvId || 'default',
-                                      selectedTools: next,
-                                      modelTag: selectedModel,
-                                      capabilities: modelMeta?.capabilities || null,
-                                    });
-                                    if (res && res.ok && res.data?.state) setToolPicker(res.data.state);
-                                    else if (res && !res.ok) setNotice(res.error || 'Could not update tools.');
-                                  }}
-                                />
-                              </label>
-                            );
-                          })}
-                        </div>
-                      ))
-                    )}
-                  </div>
-                )}
-
-                {skillMenuOpen && (
-                  <div
-                    role="dialog"
-                    aria-label="Skill picker"
-                    data-testid="chat-skill-picker-menu"
-                    style={{ position: 'absolute', bottom: '100%', left: 120, marginBottom: 6, minWidth: 280, maxWidth: 380, maxHeight: 260, overflowY: 'auto', padding: 10, borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: '0 8px 24px rgba(0,0,0,0.2)', zIndex: 40 }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                      <strong style={{ fontSize: 12 }}>Skills ({skillPicker.selectedCount} of {skillPicker.cap})</strong>
-                      <button type="button" className="icon-button" aria-label="Close" onClick={() => setSkillMenuOpen(false)}>×</button>
-                    </div>
-                    {skillPicker.skills.length === 0 ? (
-                      <p className="muted" style={{ fontSize: 12, margin: 0 }}>Enable skills in AI Models &rarr; Skills to pick them here.</p>
-                    ) : (
-                      skillPicker.skills.map((sk) => {
-                        const checked = skillPicker.selectedSkills.includes(sk.name);
-                        const atCap = !checked && skillPicker.selectedCount >= skillPicker.cap;
-                        return (
-                          <label key={sk.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 0', fontSize: 12, cursor: atCap ? 'not-allowed' : 'pointer', opacity: atCap ? 0.55 : 1 }}>
-                            <span>{sk.title || sk.name}</span>
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              disabled={atCap}
-                              onChange={async () => {
-                                const next = checked
-                                  ? skillPicker.selectedSkills.filter((n) => n !== sk.name)
-                                  : [...skillPicker.selectedSkills, sk.name];
-                                const res = await window.deskhub.ai.skillPickerSet?.({
-                                  projectId: activeConvId || 'default',
-                                  selectedSkills: next,
-                                  modelTag: selectedModel,
-                                });
-                                if (res && res.ok && res.data?.state) setSkillPicker(res.data.state);
-                                else if (res && !res.ok) setNotice(res.error || 'Could not update skills.');
-                              }}
-                            />
-                          </label>
-                        );
-                      })
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          </section>
-          {browserPanelOpen && (
-            <aside className="ai-browser-panel" data-testid="ai-browser-panel" aria-label="Sandboxed AI browser">
-              <div className="ai-browser-head">
-                <div className="ai-browser-meta">
-                  <span className="ai-browser-title">
-                    {browserState.status === 'browsing' ? 'Browsing... ' : ''}{browserState.title || 'AI Browser'}
-                  </span>
-                  <span className="ai-browser-url">{browserState.url || 'Private memory session'}</span>
-                </div>
-                {browserState.status === 'browsing' && (
-                  <button type="button" className="button danger" style={{ height: 26, padding: '0 8px', fontSize: 12 }} onClick={handleStop}>
-                    Stop
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label="Close AI Browser"
-                  onClick={() => {
-                    window.deskhub.aiBrowser?.hide?.();
-                    setBrowserPanelOpen(false);
-                  }}
-                >
-                  ×
-                </button>
-              </div>
-              <div className="ai-browser-viewport" ref={browserSlotRef} />
-            </aside>
+          {!callActive && (
+            <AiSpeedMeter
+              stats={speedStats}
+              modelName={activeModelLabel}
+              contextUsed={gauge.usedTokens}
+              contextLimit={gauge.numCtx}
+              chatTotalTokens={chatTotals.tokens}
+              chatTotalSeconds={chatTotals.seconds}
+            />
           )}
         </div>
-      )}
-
-      {!callActive && (
-        <AiSpeedMeter
-          stats={speedStats}
-          modelName={activeModelLabel}
-          contextUsed={gauge.usedTokens}
-          contextLimit={gauge.numCtx}
-          chatTotalTokens={chatTotals.tokens}
-          chatTotalSeconds={chatTotals.seconds}
-        />
       )}
 
       {memoryOpen && (
