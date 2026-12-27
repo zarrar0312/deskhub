@@ -1,6 +1,4 @@
-// Left navigation (03.1.3):
-// Top: sidebar toggle, Tool box, Tool explorer.
-// Bottom: Settings (gear icon). No profiles, no file tree in sidebar.
+// Left navigation rail: DeskHub brand lockup, primary navigation, and Settings dock.
 
 import React from 'react';
 import { useApp } from '../state/AppContext.jsx';
@@ -13,8 +11,13 @@ export default function Sidebar() {
 
   return (
     <nav className={`sidebar${collapsed ? ' collapsed' : ''}`} aria-label="Main navigation">
-      <div className="app-mark" style={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', paddingRight: collapsed ? 0 : 4 }}>
-        {!collapsed && <span>Deskhub</span>}
+      <div className={`app-mark${collapsed ? ' short' : ''}`}>
+        {!collapsed && (
+          <span className="brand-lockup">
+            <span className="brand-logo-tile" aria-hidden="true">D</span>
+            <span>DeskHub</span>
+          </span>
+        )}
         <button
           type="button"
           className="icon-button"
@@ -34,7 +37,7 @@ export default function Sidebar() {
         onClick={() => actions.openExplorer()}
       />
       <NavItem
-        icon="layers"
+        icon="grid"
         label="Library"
         active={state.screen === 'library'}
         collapsed={collapsed}
@@ -48,14 +51,21 @@ export default function Sidebar() {
         onClick={() => actions.openLocalAi()}
       />
       <NavItem
-        icon="grid"
+        icon="sparkles"
         label="AI Models"
         active={state.screen === 'ai-models'}
         collapsed={collapsed}
         onClick={() => actions.openAiModels()}
       />
       <div className="sidebar-spacer" />
-      <NavItem icon="settings" label="Settings" active={state.screen === 'settings' || state.screen === 'policy'} collapsed={collapsed} onClick={() => actions.openSettings('general')} />
+      <div className="sidebar-footer">
+        <NavItem icon="settings" label="Settings" active={state.screen === 'settings' || state.screen === 'policy'} collapsed={collapsed} onClick={() => actions.openSettings('general')} />
+        {!collapsed && (
+          <div className="sidebar-meta">
+            <span>v0.1.0</span>
+          </div>
+        )}
+      </div>
     </nav>
   );
 }

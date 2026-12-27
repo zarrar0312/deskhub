@@ -1,20 +1,30 @@
-// The grid of platform boxes on Tool box (Home):
-// Every open goes through the Account Picker (E-05, FB-02, FB-04, FB-05):
-// no <input> fields, no Cancel button (X and Esc only), every card has a working open handler.
+// The grid/list of platform cards on Tool box (Home) + Recently Used carousel + Account Picker modal.
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../state/AppContext.jsx';
 import PlatformCard from './PlatformCard.jsx';
+import BrandIcon from './BrandIcon.jsx';
 import SignInModal from './SignInModal.jsx';
 import Icon from './Icon.jsx';
 
-export default function HomeGrid() {
+function matchesCategory(item, category, openSet) {
+  if (category === 'all') return true;
+  if (category === 'local') return item.kind === 'local';
+  if (category === 'open') return openSet.has(item.id);
+  const name = (item.name || '').toLowerCase();
+  if (category === 'search') return name.includes('perplexity') || name.includes('grok') || name.includes('kimi');
+  if (category === 'assistants') return item.kind !== 'local' && !name.includes('chess');
+  return true;
+}
+
+export default function HomeGrid({ category = 'all', layout = 'grid', searchQuery = '' }) {
   const { state, actions } = useApp();
   const [localTools, setLocalTools] = useState([]);
   const [pickedPlatform, setPickedPlatform] = useState(null);
   const [chooserOpen, setChooserOpen] = useState(false);
   const [openingId, setOpeningId] = useState(null);
   const [pickError, setPickError] = useState('');
+  const [carouselPage, setCarouselPage] = useState(0);
 
   useEffect(() => {
     window.deskhub.ai?.localToolsList?.().then((res) => {
@@ -60,23 +70,115 @@ export default function HomeGrid() {
     }
   };
 
+  const openSet = useMemo(() => new Set(state.open.map((o) => o.platformId)), [state.open]);
+
+  const allItems = useMemo(() => {
+    const web = state.platforms.map((p) => {
+      const open = state.open.find((item) => item.platformId === p.id);
+      const status = !open ? 'not-open' : open.state === 'sleeping' ? 'sleeping' : 'open';
+      return { ...p, status, isLocal: false };
+    });
+    const local = localTools.map((tool) => ({
+      ...tool,
+      kind: 'local',
+      startUrl: 'http://127.0.0.1:11501',
+      domain: 'On this PC (127.0.0.1)',
+      status: state.screen === 'local-ai' ? 'open' : 'not-open',
+      isLocal: true,
+    }));
+    return [...web, ...local];
+  }, [state.platforms, state.open, state.screen, localTools]);
+
+  const q = searchQuery.trim().toLowerCase();
+  const filteredItems = allItems.filter((item) => {
+    if (!matchesCategory(item, category, openSet)) return false;
+    if (!q) return true;
+    return (item.name || '').toLowerCase().includes(q) || (item.startUrl || '').toLowerCase().includes(q);
+  });
+
+  // Recently used carousel (4 items per page)
+  const recentSource = state.open.length > 0
+    ? allItems.filter((i) => openSet.has(i.id)).concat(allItems.filter((i) => !openSet.has(i.id)))
+    : allItems;
+  const pageSize = 4;
+  const totalPages = Math.max(1, Math.ceil(recentSource.length / pageSize));
+  const safePage = carouselPage % totalPages;
+  const recentSlice = recentSource.slice(safePage * pageSize, safePage * pageSize + pageSize);
+
+  const openItem = (item) => {
+    if (item.isLocal) {
+      actions.openLocalAi({ aiMode: item.mode });
+    } else {
+      setPickError('');
+      setPickedPlatform(item);
+    }
+  };
+
   return (
     <>
-      <div className="platform-grid">
-        {state.platforms.map((platform) => {
-          const open = state.open.find((item) => item.platformId === platform.id);
-          const status = !open ? 'not-open' : open.state === 'sleeping' ? 'sleeping' : 'open';
-          return <PlatformCard key={platform.id} platform={platform} status={status} onOpen={() => { setPickError(''); setPickedPlatform(platform); }} />;
-        })}
-        {localTools.map((tool) => (
+      {recentSlice.length > 0 && category === 'all' && !q && (
+        <section className="recent-section" aria-label="Recently used">
+          <div className="recent-label-row">
+            <span className="recent-label">Recently used</span>
+          </div>
+          <div className="recent-carousel-row">
+            <button
+              type="button"
+              className="carousel-arrow"
+              aria-label="Previous recent platforms"
+              onClick={() => setCarouselPage((p) => (p - 1 + totalPages) % totalPages)}
+            >
+              <Icon name="chevron-left" size={14} />
+            </button>
+            <div className="recent-track">
+              {recentSlice.map((item) => (
+                <button
+                  key={`recent-${item.id}`}
+                  type="button"
+                  className="recent-mini-card"
+                  onClick={() => openItem(item)}
+                >
+                  <BrandIcon platform={item} size="sm" />
+                  <div className="card-titles">
+                    <span className="card-name">{item.name}</span>
+                    <span className="card-host">
+                      {item.isLocal ? 'On this PC' : new URL(item.startUrl).hostname.replace(/^www\./, '')}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="carousel-arrow"
+              aria-label="Next recent platforms"
+              onClick={() => setCarouselPage((p) => (p + 1) % totalPages)}
+            >
+              <Icon name="chevron-right" size={14} />
+            </button>
+          </div>
+          {totalPages > 1 && (
+            <div className="carousel-dots" aria-hidden="true">
+              {Array.from({ length: totalPages }).map((_, idx) => (
+                <span key={idx} className={`carousel-dot${idx === safePage ? ' active' : ''}`} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      <div className={`platform-grid${layout === 'list' ? ' list-mode' : ''}`}>
+        {filteredItems.map((item) => (
           <PlatformCard
-            key={tool.id}
-            platform={{ ...tool, startUrl: 'http://127.0.0.1:11501', domain: 'On this PC (127.0.0.1)' }}
-            status={state.screen === 'local-ai' ? 'open' : 'not-open'}
-            onOpen={() => actions.openLocalAi({ aiMode: tool.mode })}
+            key={item.id}
+            platform={item}
+            status={item.status}
+            layout={layout}
+            onOpen={() => openItem(item)}
           />
         ))}
       </div>
+
       {pickedPlatform && (
         <div className="scrim" role="presentation" onClick={() => { if (!openingId) setPickedPlatform(null); }}>
           <div className="dialog" role="dialog" aria-modal="true" aria-label="Choose account" onClick={(e) => e.stopPropagation()} style={{ position: 'relative', width: '36%', minWidth: 320, maxWidth: 460 }}>

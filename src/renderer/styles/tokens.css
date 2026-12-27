@@ -1,7 +1,7 @@
 /* Design tokens (Box 1 file 02, section 2.10 to 2.12). Components use these variables only. */
 
 :root {
-  --font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --font-scale: 1;
 
   --space-1: 4px;
@@ -12,57 +12,72 @@
   --space-6: 32px;
   --space-7: 48px;
 
-  --radius-row: 6px;
-  --radius-card: 8px;
-  --radius-dialog: 10px;
-  --radius-pill: 14px;
+  --radius-row: 8px;
+  --radius-card: 14px;
+  --radius-dialog: 14px;
+  --radius-pill: 999px;
 
   --size-caption: calc(12px * var(--font-scale));
   --line-caption: calc(16px * var(--font-scale));
   --size-body: calc(13px * var(--font-scale));
   --line-body: calc(20px * var(--font-scale));
   --size-subtitle: calc(14px * var(--font-scale));
-  --size-title: calc(20px * var(--font-scale));
-  --line-title: calc(28px * var(--font-scale));
+  --size-title: calc(22px * var(--font-scale));
+  --line-title: calc(30px * var(--font-scale));
   --size-picker: calc(32px * var(--font-scale));
 
-  --transition: 120ms ease-out;
-  --sidebar-width: 220px;
-  --sidebar-collapsed-width: 56px;
-  --strip-height: 40px;
+  --transition: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sidebar-width: 232px;
+  --sidebar-collapsed-width: 64px;
+  --strip-height: 52px;
+
+  --brand-blue: #1d63ed;
+  --brand-blue-soft: rgba(29, 99, 237, 0.11);
+  --brand-indigo: #4f6ef7;
+  --status-open: #22c55e;
+  --status-sleeping: #f59e0b;
+  --status-idle: #94a3b8;
 }
 
 :root[data-theme='dark'] {
-  --bg: #0e0e10;
-  --surface: #151517;
-  --surface-hover: #1c1c1f;
-  --surface-active: #232327;
-  --border: #2a2a2e;
-  --border-strong: #3a3a40;
-  --text: #ededef;
-  --text-muted: #8c8c94;
-  --warning: #c9a227;
-  --danger: #d4675f;
-  --scrim: rgba(0, 0, 0, 0.5);
+  --bg: #0b0d12;
+  --surface: #131720;
+  --surface-sidebar: #10131b;
+  --surface-hover: #1b2130;
+  --surface-active: #1e2940;
+  --border: #232938;
+  --border-strong: #323b50;
+  --text: #f1f5f9;
+  --text-muted: #94a3b8;
+  --warning: #eab308;
+  --danger: #ef4444;
+  --scrim: rgba(0, 0, 0, 0.55);
+  --card-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  --card-shadow-hover: 0 10px 24px rgba(29, 99, 237, 0.16);
+  --hero-bg: linear-gradient(135deg, #121826 0%, #15223d 65%, #1d3b7a 100%);
   color-scheme: dark;
 }
 
 :root[data-theme='light'] {
-  --bg: #ffffff;
-  --surface: #f6f6f7;
-  --surface-hover: #ededef;
-  --surface-active: #e4e4e7;
-  --border: #e1e1e4;
-  --border-strong: #c9c9cf;
-  --text: #131315;
-  --text-muted: #6b6b73;
-  --warning: #8a6d00;
-  --danger: #b3372f;
-  --scrim: rgba(0, 0, 0, 0.5);
+  --bg: #f6f8fc;
+  --surface: #ffffff;
+  --surface-sidebar: #f2f5fb;
+  --surface-hover: #eaeff8;
+  --surface-active: #e0ebff;
+  --border: #e4eaf3;
+  --border-strong: #cdd7e8;
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --warning: #b45309;
+  --danger: #dc2626;
+  --scrim: rgba(15, 23, 42, 0.35);
+  --card-shadow: 0 2px 10px rgba(15, 23, 42, 0.035), 0 1px 2px rgba(15, 23, 42, 0.02);
+  --card-shadow-hover: 0 10px 24px rgba(29, 99, 237, 0.09), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --hero-bg: linear-gradient(120deg, #ffffff 0%, #f5f8ff 52%, #e6effe 100%);
   color-scheme: light;
 }
 
-:root[data-accent='mono'] { --accent: var(--text); }
+:root[data-accent='mono'] { --accent: var(--brand-blue); }
 :root[data-accent='slate'] { --accent: #5b7fbf; }
 :root[data-accent='sage'] { --accent: #6e9a80; }
 :root[data-accent='amber'] { --accent: #b8903b; }
@@ -77,6 +92,7 @@
   :root {
     --bg: Canvas;
     --surface: Canvas;
+    --surface-sidebar: Canvas;
     --surface-hover: Canvas;
     --surface-active: Highlight;
     --border: CanvasText;

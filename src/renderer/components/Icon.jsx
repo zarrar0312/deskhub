@@ -22,12 +22,19 @@ const PATHS = {
   'panel-left': 'M2.5 3.5h13v11h-13zM6.5 3.5v11',
   bot: 'M4 6.5h10a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 13V8A1.5 1.5 0 0 1 4 6.5zM9 3v3.5M6.5 10h.01M11.5 10h.01',
   grid: 'M3 3h5v5H3zM10 3h5v5h-5zM3 10h5v5H3zM10 10h5v5h-5z',
+  list: 'M6 4.5h9M6 9h9M6 13.5h9M3 4.5h.01M3 9h.01M3 13.5h.01',
+  search: 'M8 13.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM12.2 12.2 15.5 15.5',
+  sun: 'M9 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 2v1.5M9 14.5V16M2 9h1.5M14.5 9H16M4 4l1.1 1.1M12.9 12.9 14 14M14 4l-1.1 1.1M5.1 12.9 4 14',
+  moon: 'M14.5 10.8A5.8 5.8 0 0 1 7.2 3.5 5.8 5.8 0 1 0 14.5 10.8z',
+  bell: 'M5 7.5a4 4 0 0 1 8 0c0 3.2 1.2 4.5 1.5 5H3.5c.3-.5 1.5-1.8 1.5-5zM7.5 14.5a1.5 1.5 0 0 0 3 0',
+  plus: 'M9 3.5v11M3.5 9h11',
+  sparkles: 'M9 2.5 10.5 6.5 14.5 8 10.5 9.5 9 13.5 7.5 9.5 3.5 8 7.5 6.5z',
 };
 
 export default function Icon({ name, size = 18 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d={PATHS[name]} />
+      <path d={PATHS[name] || PATHS.grid} />
     </svg>
   );
 }
