@@ -1,4 +1,4 @@
-# Desk Hub
+# Desk Hub-
 
 **Desk Hub** is a privacy-first Windows desktop application (`Electron` + `React` + `Vite` + `Fastify`) for running multiple AI chat platforms side by side under isolated local account containers, alongside a local, offline-capable AI workspace powered by a private Ollama runtime.
 
