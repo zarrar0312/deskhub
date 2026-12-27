@@ -146,7 +146,7 @@ export default function AiWorkPanel({ onBackToChat = null }) {
           )}
           <span className="ai-work-crumb">Local AI / Work</span>
           {workspaceDir && (
-            <span style={{ fontSize: 11, color: '#8f9bad' }} title={workspaceDir}>
+            <span className="ai-work-muted" style={{ fontSize: 11 }} title={workspaceDir}>
               · {folderLabel(workspaceDir)}
             </span>
           )}
@@ -203,14 +203,14 @@ export default function AiWorkPanel({ onBackToChat = null }) {
           </div>
 
           {errorMsg && (
-            <p className="problem" role="alert" style={{ margin: 0, fontSize: 11, color: '#f87171' }}>
+            <p className="problem" role="alert" style={{ margin: 0, fontSize: 11 }}>
               {errorMsg}
             </p>
           )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
             {recentProjects.length === 0 ? (
-              <div style={{ fontSize: 11, color: '#707b8c', padding: '6px 4px' }}>
+              <div className="ai-work-muted" style={{ fontSize: 11, padding: '6px 4px' }}>
                 Click + New Project or paste a folder path to start.
               </div>
             ) : (
@@ -236,7 +236,7 @@ export default function AiWorkPanel({ onBackToChat = null }) {
           <div className="ai-work-stage">
             <div className="ai-work-center-pane">
               <div className="ai-work-hero">
-                <div style={{ fontSize: 18, color: '#c7d2fe' }} aria-hidden="true">✦</div>
+                <div style={{ fontSize: 18, color: 'var(--brand-blue)' }} aria-hidden="true">✦</div>
                 <h2>Build with Local AI</h2>
                 <p>Plan. Code. Execute.{workspaceDir ? ` · ${workspaceDir}` : ''}</p>
               </div>
@@ -261,7 +261,7 @@ export default function AiWorkPanel({ onBackToChat = null }) {
               {approvals.map((req) => (
                 <div key={req.id} className="ai-work-task-card" style={{ padding: 12 }}>
                   <div style={{ fontWeight: 600, fontSize: 13 }}>{req.title || req.tier}</div>
-                  <div style={{ fontSize: 11, color: '#8f9bad', margin: '4px 0 8px' }}>{req.pathOrCmd}</div>
+                  <div className="ai-work-muted" style={{ fontSize: 11, margin: '4px 0 8px' }}>{req.pathOrCmd}</div>
                   <div className="ai-host-group">
                     <button type="button" className="ai-work-btn primary" onClick={() => window.deskhub.ai.workApprove({ id: req.id, choice: 'allow' }).then(() => setApprovals((p) => p.filter((x) => x.id !== req.id)))}>Allow</button>
                     <button type="button" className="ai-work-btn" onClick={() => window.deskhub.ai.workApprove({ id: req.id, choice: 'allow-task' }).then(() => setApprovals((p) => p.filter((x) => x.id !== req.id)))}>Allow for Task</button>
@@ -286,7 +286,7 @@ export default function AiWorkPanel({ onBackToChat = null }) {
                     )}
                   </div>
                   <div className="ai-work-task-row">
-                    <span style={{ color: running ? '#93c5fd' : '#34d399' }}>
+                    <span className={running ? 'ai-work-status-running' : 'ai-work-status-ok'}>
                       {running ? 'Running local coding step...' : '✓ Task completed cleanly'}
                     </span>
                     <div className="ai-host-group">
@@ -312,17 +312,17 @@ export default function AiWorkPanel({ onBackToChat = null }) {
                     >
                       <button
                         type="button"
-                        style={{ background: 'transparent', border: 0, color: '#e6ebf2', textAlign: 'left', cursor: 'pointer', padding: 0 }}
+                        style={{ background: 'transparent', border: 0, color: 'var(--text)', textAlign: 'left', cursor: 'pointer', padding: 0 }}
                         onClick={() => setReviewRunId(r.run_id)}
                       >
                         <span>{r.files_changed === 0 ? 'No files changed' : `${r.files_changed} ${r.files_changed === 1 ? 'file' : 'files'} changed`} </span>
                         {r.files_changed > 0 && (
                           <>
-                            <span style={{ color: '#34d399', fontWeight: 600 }}>+{r.lines_added}</span>{' '}
-                            <span style={{ color: '#f87171', fontWeight: 600 }}>&minus;{r.lines_removed}</span>
+                            <span style={{ color: '#16a34a', fontWeight: 600 }}>+{r.lines_added}</span>{' '}
+                            <span style={{ color: '#dc2626', fontWeight: 600 }}>&minus;{r.lines_removed}</span>
                           </>
                         )}
-                        {r.terminals?.length > 0 && <span style={{ color: '#8f9bad' }}> · {r.terminals.length} terminals</span>}
+                        {r.terminals?.length > 0 && <span className="ai-work-muted"> · {r.terminals.length} terminals</span>}
                       </button>
                       <button type="button" className="ai-work-btn" style={{ height: 24, padding: '0 8px', fontSize: 11 }} onClick={() => setReviewRunId(r.run_id)}>
                         Review
@@ -396,29 +396,29 @@ export default function AiWorkPanel({ onBackToChat = null }) {
                         }}
                       />
                     ) : (
-                      <div style={{ color: '#cbd5e1', lineHeight: 1.6 }}>
+                      <div style={{ color: 'var(--text)', lineHeight: 1.6 }}>
                         <div>(deskHub) {workspaceDir || 'No workspace selected'}&gt;</div>
-                        <div style={{ color: '#64748b', marginTop: 4 }}>
+                        <div className="ai-work-muted" style={{ marginTop: 4 }}>
                           {output ? output.split('\n').slice(0, 6).join('\n') : 'Ready for local coding tasks. Terminal runs appear here.'}
                         </div>
                       </div>
                     )
                   ) : dockTab === 'output' ? (
-                    <pre style={{ margin: 0, whiteSpace: 'pre-wrap', color: '#cbd5e1' }}>
+                    <pre style={{ margin: 0, whiteSpace: 'pre-wrap', color: 'var(--text)' }}>
                       {output || (running ? 'Working…' : 'Task output will stream here.')}
                     </pre>
                   ) : dockTab === 'files' ? (
                     files.length === 0 ? (
-                      <div style={{ color: '#64748b' }}>Select a project folder to inspect files.</div>
+                      <div className="ai-work-muted">Select a project folder to inspect files.</div>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                         {files.slice(0, 120).map((f) => (
-                          <div key={f.path} style={{ color: '#cbd5e1' }}>{f.path}</div>
+                          <div key={f.path} style={{ color: 'var(--text)' }}>{f.path}</div>
                         ))}
                       </div>
                     )
                   ) : (
-                    <div style={{ color: '#94a3b8' }}>
+                    <div className="ai-work-muted">
                       {latestRun
                         ? 'Diff Review panel is open on the right — inspect side-by-side changes or revert files safely.'
                         : 'No runs recorded yet. Run a task above to inspect file diffs.'}
