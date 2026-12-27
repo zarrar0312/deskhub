@@ -13,13 +13,16 @@ function XtermTile({ term, onStop }) {
 
     import('@xterm/xterm').then(({ Terminal }) => {
       if (cancelled || !hostRef.current) return;
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
       instance = new Terminal({
         disableStdin: true,
         convertEol: true,
         scrollback: 2000,
         rows: 10,
         cols: 60,
-        theme: { background: '#141417', foreground: '#e8e8ea' },
+        theme: isDark
+          ? { background: '#141417', foreground: '#e8e8ea' }
+          : { background: '#f8fafc', foreground: '#0f172a', cursor: '#1d63ed' },
       });
       instance.open(hostRef.current);
       // Plain text only via terminal.write — never HTML or Markdown (AI-R-10).

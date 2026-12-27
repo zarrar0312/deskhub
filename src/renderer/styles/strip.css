@@ -1,16 +1,91 @@
-/* Top strip: open-platform pills and page identity (Box 1 2.5 and 2.6). */
+/* Top strip: search bar, quick controls, and platform bar. */
 
 .strip {
   height: var(--strip-height);
   flex: none;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
-  padding: 0 var(--space-2);
+  padding: 0 24px;
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
   position: relative;
 }
-.strip-pills { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; }
+.strip-pills { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; overflow: hidden; }
+
+.strip-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 420px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.02);
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.strip-search:focus-within {
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 3px var(--brand-blue-soft);
+}
+.strip-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font-size: 13px;
+  color: var(--text);
+  user-select: text;
+}
+.strip-search-input::placeholder { color: var(--text-muted); }
+
+.kbd-chip {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.strip-icon-pill {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  transition: background var(--transition), color var(--transition), border-color var(--transition);
+}
+.strip-icon-pill:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.strip-profile-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+}
 
 .pill {
   height: 28px;
@@ -53,7 +128,7 @@
 .pill-close:hover { background: var(--surface-hover); }
 .more-pill { min-width: 0; padding: 0 12px; border-color: var(--border); }
 
-.host-badge { display: flex; align-items: center; gap: var(--space-1); flex: none; }
+.host-badge { display: flex; align-items: center; gap: 8px; flex: none; }
 .host-text {
   height: 28px;
   display: inline-flex;
@@ -67,7 +142,6 @@
 .host-text:hover { background: var(--surface-hover); }
 .host-text.insecure { color: var(--warning); }
 
-/* Indeterminate 2px loading line in the strip's bottom border zone (Box 2 02-3.9). */
 .loading-line {
   position: absolute;
   left: 0;
@@ -82,7 +156,7 @@
   top: 0;
   bottom: 0;
   width: 30%;
-  background: var(--accent);
+  background: var(--brand-blue);
   animation: loading-slide 1.2s linear infinite;
 }
 @keyframes loading-slide {
