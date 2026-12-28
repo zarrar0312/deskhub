@@ -1,14 +1,12 @@
-// Top bar: Global search pill + theme/profile controls on shell screens; Undo/Redo/Host/Split on Platform screen.
+// Top bar: theme/profile controls on shell screens; Undo/Redo/Host/Split on Platform screen.
 
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { useApp } from '../state/AppContext.jsx';
 import HostBadge from './HostBadge.jsx';
 import Icon from './Icon.jsx';
 
 export default function OpenStrip() {
   const { state, actions } = useApp();
-  const [searchText, setSearchText] = useState('');
-  const searchRef = useRef(null);
 
   const activeItem = state.open.find((item) => item.platformId === state.activeId);
   const loading = state.screen === 'platform' && activeItem && activeItem.state === 'loading';
@@ -18,23 +16,6 @@ export default function OpenStrip() {
   const accountLabel = activeAccount ? activeAccount.displayName : 'Guest';
   const primaryProfile = state.profiles?.[0];
   const profileInitial = (primaryProfile?.displayName?.[0] || 'M').toUpperCase();
-
-  useEffect(() => {
-    const onKey = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        if (state.screen !== 'home') actions.goHome();
-        setTimeout(() => searchRef.current?.focus(), 0);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [state.screen, actions]);
-
-  const handleSearchChange = (value) => {
-    setSearchText(value);
-    window.dispatchEvent(new CustomEvent('deskhub:home-search', { detail: value }));
-  };
 
   const toggleQuickTheme = () => {
     const current = document.documentElement.getAttribute('data-theme') || 'light';
@@ -48,10 +29,12 @@ export default function OpenStrip() {
     }
   };
 
+  const isHome = state.screen === 'home';
+
   return (
-    <header className="strip">
+    <header className={`strip${isHome ? ' strip-home' : ''}`}>
       <div className="strip-pills">
-        {state.screen === 'platform' ? (
+        {state.screen === 'platform' && (
           <>
             <button type="button" className="icon-button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={state.undoStack.length === 0} onClick={() => actions.undo()}>
               <Icon name="undo" size={16} />
@@ -71,20 +54,6 @@ export default function OpenStrip() {
               </span>
             )}
           </>
-        ) : (
-          <div className="strip-search">
-            <Icon name="search" size={15} />
-            <input
-              ref={searchRef}
-              type="text"
-              className="strip-search-input"
-              placeholder="Search tools, models, or platforms..."
-              aria-label="Search tools, models, or platforms"
-              value={searchText}
-              onChange={(e) => handleSearchChange(e.target.value)}
-            />
-            <span className="kbd-chip">Ctrl + K</span>
-          </div>
         )}
       </div>
       <div className="host-badge">

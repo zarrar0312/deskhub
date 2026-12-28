@@ -4,7 +4,7 @@ import React from 'react';
 import BrandIcon from './BrandIcon.jsx';
 import Icon from './Icon.jsx';
 
-export default function PlatformCard({ platform, status, onOpen, layout = 'grid' }) {
+export default function PlatformCard({ platform, status, onOpen, layout = 'grid', isTopMatch = false }) {
   const host = platform.kind === 'local'
     ? (platform.domain || 'On this PC (127.0.0.1)')
     : new URL(platform.startUrl).hostname.replace(/^www\./, '');
@@ -14,7 +14,8 @@ export default function PlatformCard({ platform, status, onOpen, layout = 'grid'
   return (
     <button
       type="button"
-      className={`platform-card${layout === 'list' ? ' list-card' : ''}`}
+      className={`platform-card${layout === 'list' ? ' list-card' : ''}${isTopMatch ? ' top-match' : ''}`}
+      data-top-match={isTopMatch ? 'true' : undefined}
       onClick={onOpen}
       aria-label={`${platform.name}, ${statusText}`}
     >

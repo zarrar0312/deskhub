@@ -21,6 +21,7 @@ Tracks every third-party library used by Desk Hub (`editors.md` section 7, `rema
 | `vitest` | `5.1.0` | MIT | https://github.com/vitest-dev/vitest/blob/main/LICENSE | Unit/integration tests | No (dev only) |
 | `@playwright/test` | `1.65.0` | Apache-2.0 | https://github.com/microsoft/playwright/blob/main/LICENSE | E2E tests | No (dev only) |
 | `electron-builder` | `26.18.1` | MIT | https://github.com/electron-userland/electron-builder/blob/main/LICENSE | Windows installer packaging | No (dev only) |
+| `Inter` (Regular 400 latin & latin-ext `.woff2` from `@fontsource/inter@6.0.1`) | `6.0.1` | SIL OFL-1.1 | `src/renderer/assets/fonts/INTER-OFL-LICENSE.txt` | Top search bar font (`src/renderer/assets/fonts/`) | Yes (bundled locally, no CDN) |
 | FFmpeg (LGPL external CLI) | System / user-supplied | LGPL-2.1+ | https://ffmpeg.org/legal.html | Video trim/export via `ffmpeg-wrapper.js` (`D3`) | Separate binary if bundled |
 
 ---
