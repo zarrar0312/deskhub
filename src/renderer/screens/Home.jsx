@@ -1,6 +1,6 @@
 // The Home screen (2026 Spatial Command Center): Hero wave banner, filters, recently used carousel, platform grid/list, and status footer.
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useApp } from '../state/AppContext.jsx';
 import HomeGrid from '../components/HomeGrid.jsx';
 import Icon from '../components/Icon.jsx';
@@ -13,7 +13,12 @@ const CATEGORIES = [
   { id: 'open', label: 'Open Now' },
 ];
 
-export default function Home() {
+export default function Home({
+  searchQuery = '',
+  onClearSearch = null,
+  onSearchStats = null,
+  openTopMatchRef = null,
+}) {
   const { state, actions } = useApp();
   const [addingUrl, setAddingUrl] = useState(false);
   const [urlInput, setUrlInput] = useState('');
@@ -21,13 +26,6 @@ export default function Home() {
   const [urlError, setUrlError] = useState('');
   const [category, setCategory] = useState('all');
   const [layout, setLayout] = useState('grid');
-  const [searchQuery, setSearchQuery] = useState('');
-
-  useEffect(() => {
-    const onSearch = (e) => setSearchQuery(e.detail || '');
-    window.addEventListener('deskhub:home-search', onSearch);
-    return () => window.removeEventListener('deskhub:home-search', onSearch);
-  }, []);
 
   const firstName = state.profiles?.[0]?.displayName?.split(' ')[0] || 'there';
 
@@ -130,7 +128,14 @@ export default function Home() {
         </div>
       </div>
 
-      <HomeGrid category={category} layout={layout} searchQuery={searchQuery} />
+      <HomeGrid
+        category={category}
+        layout={layout}
+        searchQuery={searchQuery}
+        onClearSearch={onClearSearch}
+        onSearchStats={onSearchStats}
+        openTopMatchRef={openTopMatchRef}
+      />
 
       <footer className="home-footer">
         <div className="home-footer-left">

@@ -2,6 +2,12 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../state/AppContext.jsx';
+import {
+  rankAndFilterTools,
+  buildDemoQueries,
+  loadSearchUseCounts,
+  recordToolUse,
+} from '../state/platform-search.js';
 import PlatformCard from './PlatformCard.jsx';
 import BrandIcon from './BrandIcon.jsx';
 import SignInModal from './SignInModal.jsx';
@@ -17,7 +23,14 @@ function matchesCategory(item, category, openSet) {
   return true;
 }
 
-export default function HomeGrid({ category = 'all', layout = 'grid', searchQuery = '' }) {
+export default function HomeGrid({
+  category = 'all',
+  layout = 'grid',
+  searchQuery = '',
+  onClearSearch = null,
+  onSearchStats = null,
+  openTopMatchRef = null,
+}) {
   const { state, actions } = useApp();
   const [localTools, setLocalTools] = useState([]);
   const [pickedPlatform, setPickedPlatform] = useState(null);
@@ -25,6 +38,7 @@ export default function HomeGrid({ category = 'all', layout = 'grid', searchQuer
   const [openingId, setOpeningId] = useState(null);
   const [pickError, setPickError] = useState('');
   const [carouselPage, setCarouselPage] = useState(0);
+  const [useCounts, setUseCounts] = useState(() => loadSearchUseCounts());
 
   useEffect(() => {
     window.deskhub.ai?.localToolsList?.().then((res) => {
@@ -50,7 +64,9 @@ export default function HomeGrid({ category = 'all', layout = 'grid', searchQuer
     try {
       const res = await actions.openPlatform(targetId, accountId);
       if (res && res.ok) {
+        setUseCounts(recordToolUse(targetId));
         setPickedPlatform(null);
+        onClearSearch?.();
       } else {
         setPickError(
           res?.reason === 'missing-container' || res?.reason === 'unknown-account'
@@ -89,12 +105,16 @@ export default function HomeGrid({ category = 'all', layout = 'grid', searchQuer
     return [...web, ...local];
   }, [state.platforms, state.open, state.screen, localTools]);
 
-  const q = searchQuery.trim().toLowerCase();
-  const filteredItems = allItems.filter((item) => {
-    if (!matchesCategory(item, category, openSet)) return false;
-    if (!q) return true;
-    return (item.name || '').toLowerCase().includes(q) || (item.startUrl || '').toLowerCase().includes(q);
-  });
+  const q = searchQuery.trim();
+  const categoryItems = useMemo(
+    () => allItems.filter((item) => matchesCategory(item, category, openSet)),
+    [allItems, category, openSet],
+  );
+  const filteredItems = useMemo(
+    () => rankAndFilterTools(categoryItems, q, useCounts),
+    [categoryItems, q, useCounts],
+  );
+  const demoQueries = useMemo(() => buildDemoQueries(allItems), [allItems]);
 
   // Recently used carousel (4 items per page)
   const recentSource = state.open.length > 0
@@ -107,12 +127,31 @@ export default function HomeGrid({ category = 'all', layout = 'grid', searchQuer
 
   const openItem = (item) => {
     if (item.isLocal) {
+      setUseCounts(recordToolUse(item.id));
+      onClearSearch?.();
       actions.openLocalAi({ aiMode: item.mode });
     } else {
       setPickError('');
       setPickedPlatform(item);
     }
   };
+
+  useEffect(() => {
+    if (typeof onSearchStats === 'function') {
+      onSearchStats({
+        matchCount: filteredItems.length,
+        totalCount: categoryItems.length,
+        demoQueries,
+      });
+    }
+  }, [filteredItems.length, categoryItems.length, demoQueries, onSearchStats]);
+
+  useEffect(() => {
+    if (!openTopMatchRef) return;
+    openTopMatchRef.current = () => {
+      if (filteredItems.length > 0) openItem(filteredItems[0]);
+    };
+  });
 
   return (
     <>
@@ -167,17 +206,30 @@ export default function HomeGrid({ category = 'all', layout = 'grid', searchQuer
         </section>
       )}
 
-      <div className={`platform-grid${layout === 'list' ? ' list-mode' : ''}`}>
-        {filteredItems.map((item) => (
-          <PlatformCard
-            key={item.id}
-            platform={item}
-            status={item.status}
-            layout={layout}
-            onOpen={() => openItem(item)}
-          />
-        ))}
-      </div>
+      {filteredItems.length === 0 ? (
+        <div className="home-search-empty" data-testid="toolbox-search-empty">
+          <p className="home-search-empty-title">No tools match &ldquo;{q}&rdquo;</p>
+          <p className="home-search-empty-sub">Try a tool name, domain, or status like &ldquo;local&rdquo; or &ldquo;open&rdquo;.</p>
+          {typeof onClearSearch === 'function' && (
+            <button type="button" className="filter-pill" onClick={onClearSearch}>
+              Clear search
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className={`platform-grid${layout === 'list' ? ' list-mode' : ''}`} data-testid="toolbox-platform-grid">
+          {filteredItems.map((item, idx) => (
+            <PlatformCard
+              key={item.id}
+              platform={item}
+              status={item.status}
+              layout={layout}
+              isTopMatch={Boolean(q) && idx === 0}
+              onOpen={() => openItem(item)}
+            />
+          ))}
+        </div>
+      )}
 
       {pickedPlatform && (
         <div className="scrim" role="presentation" onClick={() => { if (!openingId) setPickedPlatform(null); }}>

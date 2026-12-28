@@ -1,6 +1,6 @@
 // The shell's root: theme, layout, window title, shortcuts, and which screen is shown.
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from './state/AppContext.jsx';
 import { matchShortcutFromInput } from '../shared/shortcut-registry.js';
 import Sidebar from './components/Sidebar.jsx';
@@ -18,6 +18,7 @@ import PlatformScreen from './screens/PlatformScreen.jsx';
 import PolicyPage from './screens/PolicyPage.jsx';
 import AiChatPage from './components/AiChatPage.jsx';
 import ManagementPage from './components/ManagementPage.jsx';
+import PrecisionSearchBar from './components/PrecisionSearchBar.jsx';
 
 const FONT_SCALE = { small: 0.92, medium: 1, large: 1.12 };
 
@@ -39,7 +40,7 @@ function useShellAppearance(settings) {
   }, [settings]);
 }
 
-function dispatchShortcutAction(name, state, actions) {
+function dispatchShortcutAction(name, state, actions, searchInputRef) {
   const { open, activeId, screen, dialog, menu, firstLaunchOpen, authFlow } = state;
   const modalOpen = Boolean(dialog) || Boolean(firstLaunchOpen) || authFlow?.stage !== 'idle' || Boolean(document.querySelector('.scrim'));
   if (name === 'escape') {
@@ -48,6 +49,13 @@ function dispatchShortcutAction(name, state, actions) {
     return;
   }
   if (modalOpen || menu || screen === 'picker') return;
+  if (name === 'search') {
+    if (screen === 'home' && searchInputRef?.current) {
+      searchInputRef.current.focus();
+      searchInputRef.current.select();
+    }
+    return;
+  }
   const focusOpen = (index) => { if (open[index]) actions.showPlatform(open[index].platformId); };
   const currentIndex = open.findIndex((item) => item.platformId === activeId);
   if (name.startsWith('platform-')) focusOpen(Number(name.slice(9)) - 1);
@@ -77,21 +85,20 @@ function dispatchShortcutAction(name, state, actions) {
   else if (name === 'zoom-reset') actions.zoomActive('reset');
 }
 
-function useShortcuts(state, actions) {
+function useShortcuts(state, actions, searchInputRef) {
   const stateRef = useRef(state);
   stateRef.current = state;
 
   useEffect(() => {
     return window.deskhub.events.onShortcut(({ name }) => {
-      dispatchShortcutAction(name, stateRef.current, actions);
+      dispatchShortcutAction(name, stateRef.current, actions, searchInputRef);
     });
-  }, [actions]);
+  }, [actions, searchInputRef]);
 
   useEffect(() => {
     const onKey = (e) => {
       const s = stateRef.current;
       if (Boolean(s.dialog) || Boolean(s.firstLaunchOpen) || s.authFlow?.stage !== 'idle' || Boolean(document.querySelector('.scrim'))) return;
-      if (e.target.closest('input, textarea, [contenteditable="true"]')) return;
       const matched = matchShortcutFromInput({
         type: 'keyDown',
         key: e.key,
@@ -101,18 +108,23 @@ function useShortcuts(state, actions) {
         isAutoRepeat: e.repeat,
       }, s.settings?.shortcuts || {});
       if (!matched || matched.id === 'app.escape') return;
+      if (matched.id !== 'app.search' && e.target.closest('input, textarea, [contenteditable="true"]')) return;
       e.preventDefault();
-      dispatchShortcutAction(matched.legacyName, s, actions);
+      dispatchShortcutAction(matched.legacyName, s, actions, searchInputRef);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [actions]);
+  }, [actions, searchInputRef]);
 }
 
 export default function App() {
   const { state, actions } = useApp();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchStats, setSearchStats] = useState({ matchCount: 0, totalCount: 0, demoQueries: [] });
+  const openTopMatchRef = useRef(null);
+  const searchInputRef = useRef(null);
   useShellAppearance(state.settings);
-  useShortcuts(state, actions);
+  useShortcuts(state, actions, searchInputRef);
 
   const activeItem = state.open.find((item) => item.platformId === state.activeId);
   const title = state.screen === 'platform' && activeItem ? `${actions.platformName(activeItem.platformId)} · Deskhub` : state.screen === 'settings' || state.screen === 'policy' ? 'Settings · Deskhub' : 'Deskhub';
@@ -144,7 +156,14 @@ export default function App() {
         <OpenStrip />
         {state.banners.map((code) => <Banner key={code} code={code} />)}
         <main className={`main-area${state.screen === 'platform' ? ' platform' : ''}`}>
-          {state.screen === 'home' && <Home />}
+          {state.screen === 'home' && (
+            <Home
+              searchQuery={searchQuery}
+              onClearSearch={() => setSearchQuery('')}
+              onSearchStats={setSearchStats}
+              openTopMatchRef={openTopMatchRef}
+            />
+          )}
           {state.screen === 'library' && <Library />}
           {state.screen === 'local-ai' && <AiChatPage initialMode={state.aiMode || 'chat'} />}
           {state.screen === 'ai-models' && <ManagementPage />}
@@ -155,6 +174,17 @@ export default function App() {
         <MenuHost />
         <ToastHost />
       </div>
+      {state.screen === 'home' && (
+        <PrecisionSearchBar
+          value={searchQuery}
+          onChange={setSearchQuery}
+          onClear={() => setSearchQuery('')}
+          onOpenTopMatch={() => openTopMatchRef.current?.()}
+          matchCount={searchStats.matchCount}
+          inputRefExternal={searchInputRef}
+          sidebarCollapsed={state.sidebarCollapsed}
+        />
+      )}
       {state.dialog && <Dialog />}
       <SignInModal
         open={state.firstLaunchOpen}

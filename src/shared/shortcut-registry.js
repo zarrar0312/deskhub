@@ -57,6 +57,7 @@ const SHORTCUT_REGISTRY = [
   // General
   { id: 'view.reload', legacyName: 'reload', label: 'Reload current chat', category: 'General', defaultKeys: 'Ctrl+R', altKeys: ['F5'], scope: 'workspace', editable: true, allowRepeat: false, status: 'built-in' },
   { id: 'app.settings', legacyName: 'settings', label: 'Open Settings', category: 'General', defaultKeys: 'Ctrl+,', scope: 'app-wide', editable: true, allowRepeat: false, status: 'built-in' },
+  { id: 'app.search', legacyName: 'search', label: 'Focus search bar', category: 'General', defaultKeys: 'Ctrl+K', scope: 'app-wide', editable: true, allowRepeat: false, status: 'new' },
   { id: 'app.sidebar', legacyName: 'toggle-sidebar', label: 'Collapse or expand sidebar', category: 'General', defaultKeys: 'Ctrl+B', scope: 'app-wide', editable: true, allowRepeat: false, status: 'built-in' },
   { id: 'app.profileMenu', legacyName: 'profile-menu', label: 'Open account menu', category: 'General', defaultKeys: 'Ctrl+Shift+P', scope: 'app-wide', editable: true, allowRepeat: false, status: 'built-in' },
   { id: 'app.undo', legacyName: 'undo', label: 'Undo last workspace change', category: 'General', defaultKeys: 'Ctrl+Z', scope: 'workspace', editable: false, allowRepeat: false, status: 'built-in' },
