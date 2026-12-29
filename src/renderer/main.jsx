@@ -11,6 +11,7 @@ import './styles/base.css';
 import './styles/sidebar.css';
 import './styles/home.css';
 import './styles/strip.css';
+import './styles/titlebar.css';
 import './styles/top-bar-ui.css';
 import './styles/settings.css';
 import './styles/overlays.css';

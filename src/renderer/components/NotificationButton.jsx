@@ -21,7 +21,7 @@ const NotificationButton = forwardRef(function NotificationButton(
       data-testid="p1-notif-bell"
       onClick={onClick}
     >
-      <Bell size={20} weight="duotone" aria-hidden="true" />
+      <Bell size={20} weight="regular" aria-hidden="true" />
       {count > 0 && <span className="p1-unread-dot" data-testid="p1-unread-dot" aria-hidden="true" />}
     </IconButton>
   );

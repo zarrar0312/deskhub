@@ -200,7 +200,7 @@ const CHANNELS = [
   'aiBrowser:stop',
 ];
 
-const EVENTS = ['viewState', 'hostChanged', 'shortcut', 'toast', 'banner', 'profileChanged', 'authState', 'authSession', 'paneAuthBlocked', 'paneFirstTime', 'aiStream', 'aiBrowserState', 'notificationsUpdated', 'accountsUpdated'];
+const EVENTS = ['viewState', 'hostChanged', 'shortcut', 'toast', 'banner', 'profileChanged', 'authState', 'authSession', 'paneAuthBlocked', 'paneFirstTime', 'aiStream', 'aiBrowserState', 'notificationsUpdated', 'accountsUpdated', 'windowFocus'];
 
 const SETTING_LIMITS = {
   theme: ['light', 'dark', 'system'],

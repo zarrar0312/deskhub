@@ -216,5 +216,6 @@ contextBridge.exposeInMainWorld('deskhub', {
     onAiBrowserState: listen('aiBrowserState'),
     onNotificationsUpdated: listen('notificationsUpdated'),
     onAccountsUpdated: listen('accountsUpdated'),
+    onWindowFocus: listen('windowFocus'),
   },
 });

@@ -75,6 +75,12 @@ function emit(eventName, payload) {
   if (shellView && !shellView.webContents.isDestroyed()) shellView.webContents.send(`event:${eventName}`, payload);
 }
 
+function titleBarOverlayOptions(theme) {
+  return theme === 'dark'
+    ? { color: '#0A0A0A', symbolColor: '#E3E5E8', height: 44 }
+    : { color: '#FFFFFF', symbolColor: '#3C4043', height: 44 };
+}
+
 function createMainWindow(settings, initialTheme = 'dark') {
   const saved = settings.get().window;
   const bounds = pickWindowBounds(saved, screen.getAllDisplays().map((display) => display.workArea));
@@ -86,9 +92,11 @@ function createMainWindow(settings, initialTheme = 'dark') {
     center: bounds.centred,
     minWidth: WINDOW_DEFAULTS.minWidth,
     minHeight: WINDOW_DEFAULTS.minHeight,
-    title: 'Deskhub',
+    title: 'DeskHub',
     icon: path.join(__dirname, '..', '..', 'assets', 'icon.ico'),
     backgroundColor: initialTheme === 'dark' ? '#0A0A0A' : '#FFFFFF',
+    titleBarStyle: 'hidden',
+    ...(process.platform === 'win32' ? { titleBarOverlay: titleBarOverlayOptions(initialTheme) } : {}),
     show: false,
   });
   if (bounds.maximised) mainWindow.maximize();
@@ -250,6 +258,9 @@ function start() {
       nativeTheme.themeSource = theme;
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.setBackgroundColor(theme === 'dark' ? '#0A0A0A' : '#FFFFFF');
+        if (process.platform === 'win32' && typeof mainWindow.setTitleBarOverlay === 'function') {
+          mainWindow.setTitleBarOverlay(titleBarOverlayOptions(theme));
+        }
       }
     };
 
@@ -547,8 +558,14 @@ function start() {
       const initialTheme = resolveTheme();
       nativeTheme.themeSource = initialTheme;
       createMainWindow(settings, initialTheme);
-      mainWindow.on('focus', applyKeepAwake);
-      mainWindow.on('blur', applyKeepAwake);
+      mainWindow.on('focus', () => {
+        applyKeepAwake();
+        emit('windowFocus', { focused: true });
+      });
+      mainWindow.on('blur', () => {
+        applyKeepAwake();
+        emit('windowFocus', { focused: false });
+      });
       mainWindow.on('minimize', () => notifications.setMinimized(true));
       mainWindow.on('restore', () => notifications.setMinimized(false));
       notifications.startSchedule();

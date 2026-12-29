@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from './state/AppContext.jsx';
 import { matchShortcutFromInput } from '../shared/shortcut-registry.js';
 import Sidebar from './components/Sidebar.jsx';
+import TitleBar from './components/TitleBar.jsx';
 import OpenStrip from './components/OpenStrip.jsx';
 import Banner from './components/Banner.jsx';
 import ToastHost from './components/Toast.jsx';
@@ -130,7 +131,7 @@ export default function App() {
   useShortcuts(state, actions, searchInputRef);
 
   const activeItem = state.open.find((item) => item.platformId === state.activeId);
-  const title = state.screen === 'platform' && activeItem ? `${actions.platformName(activeItem.platformId)} · Deskhub` : state.screen === 'settings' || state.screen === 'policy' ? 'Settings · Deskhub' : 'Deskhub';
+  const title = state.screen === 'platform' && activeItem ? `${actions.platformName(activeItem.platformId)} · DeskHub` : state.screen === 'settings' || state.screen === 'policy' ? 'Settings · DeskHub' : 'DeskHub';
 
   useEffect(() => {
     window.deskhub.app.setTitle(title);
@@ -153,7 +154,9 @@ export default function App() {
   if (state.screen === 'picker') return <ProfilePicker />;
 
   return (
-    <div id="deskhub-app-shell" className="app">
+    <div className="window-shell">
+      <TitleBar />
+      <div id="deskhub-app-shell" className="app">
       <Sidebar />
       <div className="main-column">
         <OpenStrip />
@@ -202,6 +205,7 @@ export default function App() {
         }}
         onSuccess={() => actions.closeFirstLaunch()}
       />
+      </div>
     </div>
   );
 }

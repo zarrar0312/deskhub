@@ -1,0 +1,84 @@
+/* Spec 15: Custom 44px Windows title bar + verbatim DeskHub SVG wordmark.
+ * Calm surface matching the app bar — zero border, shadow, or gradient.
+ * Native minimize/maximize/close sit in titleBarOverlay at the top-right corner.
+ */
+
+:root {
+  --titlebar-h: 44px;
+  --titlebar-wordmark-left: 24px;
+  --titlebar-bg: #FFFFFF;
+  --titlebar-wordmark: #111418;
+}
+
+:root[data-theme='dark'] {
+  --titlebar-bg: #0A0A0A;
+  --titlebar-wordmark: #F2F4F7;
+}
+
+:root[data-theme='light'] {
+  --titlebar-bg: #FFFFFF;
+  --titlebar-wordmark: #111418;
+}
+
+.window-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+
+.window-shell > .app {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
+
+.dh-titlebar {
+  position: relative;
+  flex: none;
+  width: 100%;
+  height: var(--titlebar-h);
+  background: var(--titlebar-bg);
+  color: var(--titlebar-wordmark);
+  border: 0;
+  box-shadow: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-app-region: drag;
+  padding-top: 14px;
+  padding-left: var(--tb-left, var(--titlebar-wordmark-left));
+  padding-right: max(138px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)));
+  overflow: hidden;
+}
+
+.dh-titlebar-brand {
+  display: inline-flex;
+  align-items: flex-start;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity 120ms ease;
+}
+
+.dh-titlebar[data-focused='false'] .dh-titlebar-brand {
+  opacity: 0.5;
+}
+
+/* Capital D spans 0..1490 of viewBox 0 0 8461 1515.
+ * Height 16.27px yields exact 16.00px cap height (14px top + 16px cap + 14px bottom = 44px)
+ * and 90.86px width (~91 x 16.3, preserving exact aspect ratio).
+ */
+.dh-titlebar-wordmark {
+  display: block;
+  height: 16.27px;
+  width: auto;
+  color: var(--titlebar-wordmark);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Offset the out-of-scope fixed search bar by the title bar height so it stays in the app bar below. */
+:root[data-has-titlebar='true'] .dh-search-bar {
+  top: calc(var(--titlebar-h) + 6px);
+}
