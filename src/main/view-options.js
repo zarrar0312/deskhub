@@ -2,14 +2,18 @@
 // Kept in one place so a unit test can check the security settings (R-SEC-01).
 // Platform views never get a preload script (R-SCOPE-03).
 
-function shellWebPreferences(preloadPath) {
-  return {
+function shellWebPreferences(preloadPath, extraArgs = []) {
+  const prefs = {
     preload: preloadPath,
     contextIsolation: true,
     nodeIntegration: false,
     sandbox: true,
     webSecurity: true,
   };
+  if (Array.isArray(extraArgs) && extraArgs.length > 0) {
+    prefs.additionalArguments = extraArgs;
+  }
+  return prefs;
 }
 
 function platformWebPreferences(profileSession) {

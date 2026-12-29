@@ -1,26 +1,65 @@
-// The profile menu opened from the left navigation (Box 1 2.7.1).
+// Connects ProfilePill and ProfileDropdown via WAI-ARIA disclosure pattern (specs 10 & 11).
 
-import React from 'react';
-import { useApp } from '../state/AppContext.jsx';
-import Icon from './Icon.jsx';
+import React, { useId, useRef, useState } from 'react';
+import ProfilePill from './ProfilePill.jsx';
+import ProfileDropdown from './ProfileDropdown.jsx';
 
-export default function ProfileMenu() {
-  const { state, actions } = useApp();
-  const single = state.profiles.length === 1;
+export default function ProfileMenu({
+  open,
+  onToggle,
+  onClose,
+  blocked = false,
+  currentAccount,
+  accounts = [],
+  theme = 'dark',
+  avatarError = null,
+  onSelectAccount,
+  onChooseAvatar,
+  onChangeTheme,
+  onLogout,
+  onAddAccount,
+}) {
+  const dropdownId = useId();
+  const pillRef = useRef(null);
+  const [anchorRect, setAnchorRect] = useState(null);
+
+  const handleToggle = () => {
+    if (pillRef.current) {
+      const pillRect = pillRef.current.getBoundingClientRect();
+      const stripEl = document.querySelector('.strip');
+      const stripBottom = stripEl ? stripEl.getBoundingClientRect().bottom : pillRect.bottom;
+      setAnchorRect({ bottom: stripBottom, right: pillRect.right });
+    }
+    if (onToggle) onToggle();
+  };
 
   return (
-    <div className="menu profile-menu" role="menu" aria-label="Profiles">
-      {state.profiles.map((profile) => (
-        <button type="button" role="menuitem" key={profile.id} className="menu-item" onClick={() => { actions.closeMenu(); actions.requestSwitchProfile(profile.id); }}>
-          <span className="avatar small">{profile.initial}</span>
-          <span className="menu-label">{profile.displayName}</span>
-          {profile.id === state.currentProfileId && <Icon name="check" size={14} />}
-        </button>
-      ))}
-      <div className="menu-divider" />
-      <button type="button" role="menuitem" className="menu-item" onClick={() => actions.openSettings('profiles', { addingProfile: single })}>
-        <span className="menu-label">{single ? 'Add profile' : 'Manage profiles'}</span>
-      </button>
-    </div>
+    <>
+      <ProfilePill
+        ref={pillRef}
+        displayName={currentAccount?.displayName || 'Signed out'}
+        avatarUrl={currentAccount?.avatarUrl || null}
+        dropdownOpen={open}
+        controlsId={dropdownId}
+        blocked={blocked}
+        onToggle={handleToggle}
+      />
+      <ProfileDropdown
+        id={dropdownId}
+        open={open}
+        anchorRect={anchorRect}
+        currentAccount={currentAccount}
+        accounts={accounts}
+        theme={theme}
+        avatarError={avatarError}
+        onSelectAccount={onSelectAccount}
+        onChooseAvatar={onChooseAvatar}
+        onChangeTheme={onChangeTheme}
+        onLogout={onLogout}
+        onAddAccount={onAddAccount}
+        onClose={onClose}
+        returnFocusRef={pillRef}
+      />
+    </>
   );
 }

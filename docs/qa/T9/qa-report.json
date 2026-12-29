@@ -1,0 +1,388 @@
+{
+  "checks": [
+    {
+      "name": "T3: icon-weights comparison sheet screenshots (100/125/150%)",
+      "pass": true,
+      "measured": {
+        "files": [
+          "sheet-100.png",
+          "sheet-125.png",
+          "sheet-150.png"
+        ]
+      }
+    },
+    {
+      "name": "T2: Inter variable font loaded offline",
+      "pass": true,
+      "measured": {
+        "fontFamily": "\"Inter Variable\", Inter, \"Segoe UI Variable\", \"Segoe UI\", system-ui, sans-serif"
+      }
+    },
+    {
+      "name": "T4: Top bar height preserved (S-08: 60px)",
+      "pass": true,
+      "measured": 60
+    },
+    {
+      "name": "T4: Icon buttons 32x32",
+      "pass": true,
+      "measured": {
+        "bell": [
+          32,
+          32
+        ],
+        "refresh": [
+          32,
+          32
+        ]
+      }
+    },
+    {
+      "name": "T4: Vertical midline alignment (0px diff)",
+      "pass": true,
+      "measured": {
+        "bellY": 29.600000381469727,
+        "refreshY": 29.600000381469727,
+        "pillY": 29.600000381469727
+      }
+    },
+    {
+      "name": "T4: Spacing 8px gap, 16px right edge",
+      "pass": true,
+      "measured": {
+        "gap1": 8,
+        "gap2": 8,
+        "rightEdge": 16
+      }
+    },
+    {
+      "name": "T4: No tooltips on icon buttons (TB-09)",
+      "pass": true,
+      "measured": {
+        "bellTitle": null,
+        "refreshTitle": null
+      }
+    },
+    {
+      "name": "T4: Out-of-scope PrecisionSearchBar remains visible and clickable above top bar",
+      "pass": true,
+      "measured": {
+        "found": true,
+        "w": 554,
+        "h": 22,
+        "visible": true,
+        "topHitIsSearch": true
+      }
+    },
+    {
+      "name": "T5: Bell unread dot 6x6 at top:3px right:3px",
+      "pass": true,
+      "measured": {
+        "size": [
+          6,
+          6
+        ],
+        "offsets": [
+          3,
+          3
+        ],
+        "ariaLabel": "Notifications, 3 unread"
+      }
+    },
+    {
+      "name": "T4: Refresh aria-busy=true while spinning",
+      "pass": true,
+      "measured": {
+        "ariaBusy": "true"
+      }
+    },
+    {
+      "name": "T4: Refresh returns to idle after >=700ms",
+      "pass": true,
+      "measured": {
+        "ariaBusy": null
+      }
+    },
+    {
+      "name": "T6: Pill expands on hover with 0px neighbor shift",
+      "pass": true,
+      "measured": {
+        "expanded": "true",
+        "bellX": 1165,
+        "refreshX": 1205,
+        "pillWidthExpanded": 107,
+        "slotWidth": 107,
+        "pillHeight": 32,
+        "hasMarqueeTrack": false
+      }
+    },
+    {
+      "name": "T6: Short name (Mansoor) does NOT marquee",
+      "pass": true,
+      "measured": {
+        "hasMarqueeTrack": false
+      }
+    },
+    {
+      "name": "T7: Dropdown 360px, radius 12px, topGap 8px, rightAligned 0px",
+      "pass": true,
+      "measured": {
+        "width": 360,
+        "height": 341,
+        "radius": "12px",
+        "topGap": 8,
+        "rightDiff": 0,
+        "listHeight": 112,
+        "profileAriaDisabled": "true",
+        "profileOpacity": "0.5",
+        "logoutSize": [
+          159,
+          32
+        ],
+        "addSize": [
+          159,
+          32
+        ],
+        "themeHasSvg": false,
+        "themeRole": "radiogroup"
+      }
+    },
+    {
+      "name": "T7: Accounts list exactly 112px (2 x 56px rows)",
+      "pass": true,
+      "measured": {
+        "listHeight": 112
+      }
+    },
+    {
+      "name": "T7: Theme radiogroup text-only (0 SVG icons)",
+      "pass": true,
+      "measured": {
+        "hasSvg": false
+      }
+    },
+    {
+      "name": "T7: Profile button inactive (aria-disabled, 0.5 opacity)",
+      "pass": true,
+      "measured": {
+        "ariaDisabled": "true",
+        "opacity": "0.5"
+      }
+    },
+    {
+      "name": "T7: Log out and Add account equal width & 32px height",
+      "pass": true,
+      "measured": {
+        "logout": [
+          159,
+          32
+        ],
+        "add": [
+          159,
+          32
+        ]
+      }
+    },
+    {
+      "name": "T7: Account list scroll snap multiple of 56 & zero shift",
+      "pass": true,
+      "measured": {
+        "widthBefore": 348,
+        "widthAfter": 348,
+        "snapTop": 56,
+        "mod56": 0
+      }
+    },
+    {
+      "name": "T8: Account switch updates dropdown & pill within 300ms",
+      "pass": true,
+      "measured": {
+        "switchedName": "Aarav Patel",
+        "switchElapsedMs": 135
+      }
+    },
+    {
+      "name": "T2/T7: Light theme switch updates attr & surfaces instantly",
+      "pass": true,
+      "measured": {
+        "attr": "light",
+        "stripBg": "rgb(255, 255, 255)"
+      }
+    },
+    {
+      "name": "T7: Escape closes dropdown & returns focus to pill",
+      "pass": true,
+      "measured": {
+        "ddGone": true,
+        "activeTestId": "p1-profile-pill"
+      }
+    },
+    {
+      "name": "T5: Panel width at 1366px ~546px (40vw clamp)",
+      "pass": true,
+      "measured": {
+        "width": 547
+      }
+    },
+    {
+      "name": "T5: Panel centered (0–1px error)",
+      "pass": true,
+      "measured": {
+        "left": 410,
+        "right": 410,
+        "top": 218,
+        "bottom": 218
+      }
+    },
+    {
+      "name": "T5: Panel geometry (12px radius, 64px header, 56px footer, 16px pad, 32x32 well)",
+      "pass": true,
+      "measured": {
+        "width": 547,
+        "radius": "12px",
+        "leftGap": 410,
+        "rightGap": 410,
+        "topGap": 218,
+        "bottomGap": 218,
+        "headerH": 64,
+        "footerH": 56,
+        "cardPad": "16px",
+        "wellSize": [
+          32,
+          32
+        ],
+        "arrowOpacityRest": "0",
+        "shellInert": true
+      }
+    },
+    {
+      "name": "T5: Carousel arrows hidden at rest (opacity 0)",
+      "pass": true,
+      "measured": {
+        "opacity": "0"
+      }
+    },
+    {
+      "name": "T5: Carousel arrows reveal on hover",
+      "pass": true,
+      "measured": {
+        "opacity": "1"
+      }
+    },
+    {
+      "name": "T5: Panel width at 1920px clamped to 640px",
+      "pass": true,
+      "measured": {
+        "width": 640
+      }
+    },
+    {
+      "name": "T5: Panel width at 900px clamped to 400px",
+      "pass": true,
+      "measured": {
+        "width": 400
+      }
+    },
+    {
+      "name": "T5: Clicking inside panel keeps it open",
+      "pass": true,
+      "measured": {}
+    },
+    {
+      "name": "T5: Escape closes panel, clears inert, returns focus to bell",
+      "pass": true,
+      "measured": {
+        "gone": true,
+        "active": "p1-notif-bell",
+        "inertCleared": true
+      }
+    },
+    {
+      "name": "T9: Zero console errors / page errors in main flow",
+      "pass": true,
+      "measured": {
+        "consoleErrors": [],
+        "pageErrors": []
+      }
+    },
+    {
+      "name": "T2: Dark relaunch zero white flash (0ms & 200ms)",
+      "pass": true,
+      "measured": {
+        "theme0": {
+          "theme": "dark",
+          "bg": "rgb(10, 10, 10)"
+        },
+        "theme200": {
+          "theme": "dark",
+          "bg": "rgb(10, 10, 10)"
+        }
+      }
+    },
+    {
+      "name": "T6: Long name caps at 220px & activates marquee",
+      "pass": true,
+      "measured": {
+        "slotW": 220,
+        "overflow": "true",
+        "marqueeActive": "true"
+      }
+    },
+    {
+      "name": "T6: Reduced motion stops marquee animation",
+      "pass": true,
+      "measured": {
+        "animationName": "none"
+      }
+    },
+    {
+      "name": "T7: 12 accounts list viewport stays 112px",
+      "pass": true,
+      "measured": {
+        "list12H": 112
+      }
+    },
+    {
+      "name": "T5: 120 incoming notifications capped at 100",
+      "pass": true,
+      "measured": {
+        "badge": "99+",
+        "slideCount": 100
+      }
+    },
+    {
+      "name": "T5: Empty notification state renders cleanly",
+      "pass": true,
+      "measured": {
+        "emptyText": "You're all caught up\n\nNew updates will appear here."
+      }
+    },
+    {
+      "name": "T7: 1 account list viewport is 56px",
+      "pass": true,
+      "measured": {
+        "list1H": 56
+      }
+    },
+    {
+      "name": "T5: XSS payload rendered as literal plain text (0 script/img tags)",
+      "pass": true,
+      "measured": {
+        "titleText": "<script>alert(\"xss\")</script> Safe Title",
+        "scriptTags": 0,
+        "imgTags": 0,
+        "arrowsCount": 0,
+        "dotsCount": 0
+      }
+    },
+    {
+      "name": "T5: Single notification hides carousel arrows & dots",
+      "pass": true,
+      "measured": {
+        "arrows": 0,
+        "dots": 0
+      }
+    }
+  ],
+  "errors": []
+}

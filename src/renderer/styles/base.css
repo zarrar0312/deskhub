@@ -2,12 +2,19 @@
 
 * { box-sizing: border-box; }
 
+html {
+  font-family: var(--font-sans);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  font-optical-sizing: auto;
+}
+
 html, body, #root { height: 100%; margin: 0; }
 
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-family);
+  font-family: var(--font-sans);
   font-size: var(--size-body);
   line-height: var(--line-body);
   overflow: hidden;

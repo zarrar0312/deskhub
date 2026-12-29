@@ -5,6 +5,23 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 
+// Apply persisted theme before first paint (spec 12 §3) from main-process launch arg.
+const themeArg = process.argv.find((arg) => arg.startsWith('--deskhub-theme='));
+if (themeArg) {
+  const initialTheme = themeArg.slice('--deskhub-theme='.length);
+  if (initialTheme === 'light' || initialTheme === 'dark') {
+    const applyThemeArg = () => {
+      if (document.documentElement) {
+        document.documentElement.setAttribute('data-theme', initialTheme);
+      }
+    };
+    applyThemeArg();
+    if (!document.documentElement) {
+      window.addEventListener('DOMContentLoaded', applyThemeArg, { once: true });
+    }
+  }
+}
+
 const call = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
 
 function listen(eventName) {
@@ -28,6 +45,26 @@ contextBridge.exposeInMainWorld('deskhub', {
     get: call('settings:get'),
     set: call('settings:set'),
     resetToDefaults: call('settings:resetToDefaults'),
+  },
+  theme: {
+    get: call('theme:get'),
+    set: call('theme:set'),
+  },
+  notifications: {
+    list: call('notifications:list'),
+    refresh: call('notifications:refresh'),
+    markRead: call('notifications:markRead'),
+    markAllRead: call('notifications:markAllRead'),
+    openUrl: call('notifications:openUrl'),
+  },
+  accounts: {
+    list: call('accounts:list'),
+    switch: call('accounts:switch'),
+    logoutCurrent: call('accounts:logoutCurrent'),
+    add: call('accounts:add'),
+  },
+  profile: {
+    chooseAvatar: call('profile:chooseAvatar'),
   },
   profiles: {
     list: call('profiles:list'),
@@ -177,5 +214,7 @@ contextBridge.exposeInMainWorld('deskhub', {
     onPaneFirstTime: listen('paneFirstTime'),
     onAiStream: listen('aiStream'),
     onAiBrowserState: listen('aiBrowserState'),
+    onNotificationsUpdated: listen('notificationsUpdated'),
+    onAccountsUpdated: listen('accountsUpdated'),
   },
 });

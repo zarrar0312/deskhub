@@ -28,8 +28,11 @@ function useShellAppearance(settings) {
     const root = document.documentElement;
     const dark = window.matchMedia('(prefers-color-scheme: dark)');
     const apply = () => {
-      const theme = settings.appearance.theme === 'system' ? (dark.matches ? 'dark' : 'light') : settings.appearance.theme;
+      const theme = settings.appearance.theme === 'light' || settings.appearance.theme === 'dark'
+        ? settings.appearance.theme
+        : (dark.matches ? 'dark' : 'light');
       root.setAttribute('data-theme', theme);
+      try { window.localStorage.setItem('deskhub-theme', theme); } catch (_) {}
     };
     apply();
     dark.addEventListener('change', apply);
@@ -150,7 +153,7 @@ export default function App() {
   if (state.screen === 'picker') return <ProfilePicker />;
 
   return (
-    <div className="app">
+    <div id="deskhub-app-shell" className="app">
       <Sidebar />
       <div className="main-column">
         <OpenStrip />

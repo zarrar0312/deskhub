@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>DeskHub — Phosphor Icon Weight Comparison (I-03)</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 24px;
+        font-family: "Inter Variable", Inter, "Segoe UI", system-ui, sans-serif;
+        font-size: 13px;
+        line-height: 20px;
+        background: #ffffff;
+        color: #0a0a0a;
+      }
+      h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 8px; }
+      p { margin: 0 0 16px; color: #525252; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+      .panel {
+        border-radius: 12px;
+        padding: 20px;
+        border: 1px solid #e5e5e5;
+      }
+      .panel.light { background: #ffffff; color: #0a0a0a; border-color: #e5e5e5; }
+      .panel.dark { background: #0a0a0a; color: #ededed; border-color: #262626; }
+      .panel h2 { font-size: 15px; line-height: 24px; font-weight: 600; margin: 0 0 12px; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { text-align: left; padding: 8px; border-bottom: 1px solid rgba(127,127,127,0.2); }
+      th { font-size: 12px; font-weight: 500; opacity: 0.75; }
+      .cell-box {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+      }
+      .light .cell-box { background: #f5f5f5; color: #0a0a0a; }
+      .dark .cell-box { background: #171717; color: #ededed; }
+      .note { margin-top: 16px; font-size: 12px; color: #6e6e6e; }
+    </style>
+  </head>
+  <body>
+    <h1>Phosphor Icon Weight Comparison at 20px (Spec 06 §3, I-03)</h1>
+    <p>Weights: Light (0.94px stroke at 20px), Regular (1.25px stroke at 20px — default), Duotone (Regular stroke + 20% tonal fill). Rendered offline from <code>@phosphor-icons/core</code> / <code>@phosphor-icons/react@2.1.10</code> SVG paths.</p>
+    <div id="root" class="grid"></div>
+    <p class="note">Comparison sheet lives outside <code>src/</code> for owner review at 100%, 125%, and 150% display scaling.</p>
+    <script src="./icons-data.js"></script>
+  </body>
+</html>

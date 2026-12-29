@@ -8,6 +8,14 @@ const { SHELL_WRITABLE_KEYS } = require('./settings-store');
 
 const isString = (value, max) => typeof value === 'string' && value.length <= max;
 const isBoolean = (value) => typeof value === 'boolean';
+const isTheme = (value) => value === 'light' || value === 'dark';
+
+function isAllowedSenderUrl(url, allowDevServer) {
+  if (typeof url !== 'string' || !url) return false;
+  if (url.startsWith('file://')) return true;
+  if (allowDevServer && /^http:\/\/(localhost|127\.0\.0\.1):5179(\/|$|\?)/i.test(url)) return true;
+  return false;
+}
 
 function registerIpcHandlers(ctx) {
   const { ipcMain, logger } = ctx;
@@ -25,6 +33,12 @@ function registerIpcHandlers(ctx) {
       if (event.sender !== ctx.shellContents()) {
         logger.warn('ipc.refused', { channel }, 'unknown caller');
         return fail();
+      }
+      if (event.senderFrame && typeof event.senderFrame.url === 'string' && event.senderFrame.url) {
+        if (!isAllowedSenderUrl(event.senderFrame.url, !ctx.isPackaged)) {
+          logger.warn('ipc.refused', { channel }, 'unexpected sender frame');
+          return fail();
+        }
       }
       try {
         return await work(...args);
@@ -77,6 +91,87 @@ function registerIpcHandlers(ctx) {
     const result = ctx.settings.resetToDefaults();
     ctx.applyKeepAwake();
     return result.ok ? ok(ctx.settings.get()) : fail(result.errorCode);
+  });
+
+  handle('theme:get', () => {
+    const current = ctx.getTheme ? ctx.getTheme() : ctx.settings.get().appearance?.theme;
+    const theme = isTheme(current) ? current : 'dark';
+    return ok({ theme });
+  });
+  handle('theme:set', (value) => {
+    if (!isTheme(value)) return fail();
+    const result = ctx.settings.set('appearance.theme', value);
+    if (!result.ok) return fail(result.errorCode);
+    if (ctx.applyTheme) ctx.applyTheme(value);
+    if (!result.saved) ctx.emit('banner', { code: 'E-DISK-001' });
+    return ok({ theme: value, saved: result.saved });
+  });
+
+  // Notifications IPC (spec 09, 14, 15)
+  handle('notifications:list', () => {
+    if (!ctx.notifications) return ok({ items: [], unreadCount: 0, lastCheckedAt: null, loading: false, configured: false });
+    return ok(ctx.notifications.getState());
+  });
+  handle('notifications:refresh', async () => {
+    if (!ctx.notifications) return ok({ items: [], unreadCount: 0, lastCheckedAt: null, loading: false, configured: false });
+    return ok(await ctx.notifications.refresh());
+  });
+  handle('notifications:markRead', (id) => {
+    if (!isString(id, 120)) return fail();
+    if (!ctx.notifications) return ok({ items: [], unreadCount: 0, lastCheckedAt: null, loading: false, configured: false });
+    return ok(ctx.notifications.markRead(id));
+  });
+  handle('notifications:markAllRead', () => {
+    if (!ctx.notifications) return ok({ items: [], unreadCount: 0, lastCheckedAt: null, loading: false, configured: false });
+    return ok(ctx.notifications.markAllRead());
+  });
+  handle('notifications:openUrl', async (id) => {
+    if (!isString(id, 120)) return fail();
+    if (!ctx.notifications) return fail();
+    const safeUrl = ctx.notifications.resolveOpenableUrl(id);
+    if (!safeUrl) return fail();
+    await ctx.shell.openExternal(safeUrl);
+    return ok({ opened: true });
+  });
+
+  // Multi-account SessionVault & avatar IPC (spec 11, 14 §7, 16)
+  handle('accounts:list', () => {
+    if (ctx.accountsBridge) return ok({ accounts: ctx.accountsBridge.list() });
+    const legacy = ctx.accounts.list().map((a, idx) => ({
+      id: a.id,
+      email: a.email || '',
+      displayName: a.nickname,
+      avatarUrl: null,
+      needsReauth: false,
+      current: idx === 0,
+    }));
+    return ok({ accounts: legacy });
+  });
+  handle('accounts:switch', async (userId) => {
+    if (!isString(userId, 120)) return fail();
+    if (!ctx.accountsBridge) return fail();
+    const res = await ctx.accountsBridge.switchTo(userId);
+    if (!res.ok) return { ok: false, errorCode: res.errorCode || 'E-APP-002', reason: res.reason };
+    return ok({ accounts: res.accounts });
+  });
+  handle('accounts:logoutCurrent', async () => {
+    if (!ctx.accountsBridge) return fail();
+    const res = await ctx.accountsBridge.logoutCurrent();
+    if (!res.ok) return { ok: false, errorCode: res.errorCode || 'E-APP-002', reason: res.reason };
+    return ok({ accounts: res.accounts });
+  });
+  handle('accounts:add', async (opts) => {
+    if (!ctx.accountsBridge) return fail();
+    const method = opts && opts.method === 'builtin' ? 'builtin' : (ctx.settings.get().auth?.defaultMethod || 'loopback');
+    const res = await ctx.accountsBridge.add(method);
+    if (!res.ok) return { ok: false, errorCode: res.errorCode || 'E-APP-002', reason: res.reason };
+    return ok({ accounts: res.accounts });
+  });
+  handle('profile:chooseAvatar', async () => {
+    if (!ctx.accountsBridge) return { ok: false, errorCode: 'E-APP-002', reason: 'No active account.' };
+    const res = await ctx.accountsBridge.chooseAvatar();
+    if (!res.ok) return { ok: false, errorCode: 'E-APP-002', reason: res.reason };
+    return ok(res);
   });
 
   const formatAccount = (a) => ({ ...a, displayName: a.nickname, initial: a.nickname.charAt(0).toUpperCase() });

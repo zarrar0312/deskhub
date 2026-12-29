@@ -69,6 +69,18 @@ const CHANNELS = [
   'settings:get',
   'settings:set',
   'settings:resetToDefaults',
+  'theme:get',
+  'theme:set',
+  'notifications:list',
+  'notifications:refresh',
+  'notifications:markRead',
+  'notifications:markAllRead',
+  'notifications:openUrl',
+  'accounts:list',
+  'accounts:switch',
+  'accounts:logoutCurrent',
+  'accounts:add',
+  'profile:chooseAvatar',
   'profiles:list',
   'profiles:create',
   'profiles:rename',
@@ -188,7 +200,7 @@ const CHANNELS = [
   'aiBrowser:stop',
 ];
 
-const EVENTS = ['viewState', 'hostChanged', 'shortcut', 'toast', 'banner', 'profileChanged', 'authState', 'authSession', 'paneAuthBlocked', 'paneFirstTime', 'aiStream', 'aiBrowserState'];
+const EVENTS = ['viewState', 'hostChanged', 'shortcut', 'toast', 'banner', 'profileChanged', 'authState', 'authSession', 'paneAuthBlocked', 'paneFirstTime', 'aiStream', 'aiBrowserState', 'notificationsUpdated', 'accountsUpdated'];
 
 const SETTING_LIMITS = {
   theme: ['light', 'dark', 'system'],

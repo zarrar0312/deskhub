@@ -1,7 +1,7 @@
 // Deskhub startup and shutdown (Box 1 4.7, Box 2 02-2.10).
 // Wires the modules together and owns the one main window. It holds no feature logic.
 
-const { app, BrowserWindow, WebContentsView, ipcMain, session, shell, clipboard, dialog, net, screen, powerSaveBlocker, Menu, safeStorage } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, shell, clipboard, dialog, net, screen, powerSaveBlocker, Menu, safeStorage, nativeTheme, nativeImage } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -27,6 +27,8 @@ const { createSignInService } = require('./oauth/sign-in-service');
 const { setAuthTraceDir } = require('./oauth/auth-trace');
 const { createAiBrowserManager } = require('./ai-browser-manager');
 const { createAiBridge } = require('../ai/gateway/ipc-bridge');
+const { createNotificationsService, createDevFixtureItems } = require('./notifications-service');
+const { createSessionVault } = require('./session-vault');
 
 const projectDir = path.join(__dirname, '..', '..');
 const version = app.getVersion();
@@ -73,7 +75,7 @@ function emit(eventName, payload) {
   if (shellView && !shellView.webContents.isDestroyed()) shellView.webContents.send(`event:${eventName}`, payload);
 }
 
-function createMainWindow(settings) {
+function createMainWindow(settings, initialTheme = 'dark') {
   const saved = settings.get().window;
   const bounds = pickWindowBounds(saved, screen.getAllDisplays().map((display) => display.workArea));
   mainWindow = new BrowserWindow({
@@ -86,11 +88,16 @@ function createMainWindow(settings) {
     minHeight: WINDOW_DEFAULTS.minHeight,
     title: 'Deskhub',
     icon: path.join(__dirname, '..', '..', 'assets', 'icon.ico'),
-    backgroundColor: '#0E0E10',
+    backgroundColor: initialTheme === 'dark' ? '#0A0A0A' : '#FFFFFF',
     show: false,
   });
   if (bounds.maximised) mainWindow.maximize();
-  shellView = new WebContentsView({ webPreferences: shellWebPreferences(path.join(__dirname, '..', 'preload', 'preload.js')) });
+  shellView = new WebContentsView({
+    webPreferences: shellWebPreferences(
+      path.join(__dirname, '..', 'preload', 'preload.js'),
+      [`--deskhub-theme=${initialTheme}`],
+    ),
+  });
   mainWindow.contentView.addChildView(shellView);
   const fitShell = () => {
     const [width, height] = mainWindow.getContentSize();
@@ -232,8 +239,277 @@ function start() {
       isPackaged: app.isPackaged,
     });
 
+    const resolveTheme = () => {
+      const stored = settings.get().appearance?.theme;
+      if (stored === 'light' || stored === 'dark') return stored;
+      const detected = nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
+      settings.setInternal('appearance.theme', detected);
+      return detected;
+    };
+    const applyTheme = (theme) => {
+      nativeTheme.themeSource = theme;
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.setBackgroundColor(theme === 'dark' ? '#0A0A0A' : '#FFFFFF');
+      }
+    };
+
+    // Phase 1: Offline-first Notifications service (spec 15).
+    const devNotifMode = !app.isPackaged ? process.env.DESKHUB_DEV_NOTIFICATIONS : null;
+    const notifFixtureProvider = devNotifMode
+      ? (nowMs) => {
+        if (devNotifMode === 'empty') return [];
+        const iso = (offsetMs) => new Date(nowMs - offsetMs).toISOString();
+        if (devNotifMode === 'one') return [createDevFixtureItems(nowMs)[0]];
+        if (devNotifMode === 'two') return createDevFixtureItems(nowMs).slice(0, 2);
+        if (devNotifMode === 'xss') {
+          return [{
+            id: 'xss-001',
+            source: 'remote',
+            type: 'info',
+            title: '<script>alert("xss")</script> Safe Title',
+            body: '<img src=x onerror=alert(1)> Rendered as plain text only.',
+            createdAt: iso(60000),
+            expiresAt: null,
+            url: 'javascript:alert(1)',
+            readAt: null,
+          }];
+        }
+        if (devNotifMode === 'malformed') {
+          return [
+            { id: '', title: 'Missing id' },
+            { id: 'too-long', title: 'A'.repeat(120), createdAt: iso(1000) },
+            { id: 'bad-date', title: 'Bad date', createdAt: 'not-a-date' },
+            { id: 'valid-001', type: 'unknown-type', title: 'Valid fallback record', body: 'Still renders cleanly.', createdAt: iso(10000), url: 'http://insecure.example.com' },
+          ];
+        }
+        if (devNotifMode === 'ten' || devNotifMode === 'hundred') {
+          const total = devNotifMode === 'hundred' ? 120 : 10; // test cap at 100
+          return Array.from({ length: total }, (_, idx) => ({
+            id: `fixture-n-${idx + 1}`,
+            source: 'remote',
+            type: ['app-update', 'info', 'warning', 'download'][idx % 4],
+            title: `Update notice ${idx + 1}`,
+            body: `Synthetic notification body for testing item ${idx + 1} in the carousel.`,
+            createdAt: iso((idx + 1) * 60 * 1000),
+            expiresAt: null,
+            url: idx === 0 ? 'https://example.com/release' : null,
+            readAt: idx >= total - 1 ? iso(1000) : null,
+          }));
+        }
+        return createDevFixtureItems(nowMs);
+      }
+      : null;
+
+    const notifications = createNotificationsService({
+      settingsDir: paths.settingsDir,
+      logger,
+      endpointUrl: process.env.DESKHUB_NOTIFICATIONS_URL || null,
+      fixtureProvider: notifFixtureProvider,
+      onUpdate: (state) => emit('notificationsUpdated', state),
+    });
+    notifications.load();
+
+    // Phase 1: Encrypted multi-account SessionVault (spec 14 §4, §6 & spec 16).
+    const sessionVault = createSessionVault({
+      settingsDir: paths.settingsDir,
+      userDataDir: paths.internalDir,
+      safeStorage,
+      logger,
+    });
+    sessionVault.load();
+
+    // Dev-only synthetic accounts fixture (strictly disabled in packaged builds, spec 17 §6).
+    const devAccountCount = !app.isPackaged ? Number(process.env.DESKHUB_DEV_ACCOUNTS || 0) : 0;
+    let devAccounts = null;
+    if (devAccountCount > 0) {
+      const SAMPLE_NAMES = [
+        'Mansoor',
+        'Aarav Patel',
+        'María García',
+        'Alexandria Bartholomew-Montgomery The Third of DeskHub Testing',
+        '佐藤 健太',
+        'محمد علي',
+        'Liam Chen',
+        'Sofia Lindqvist',
+        'Noah Okafor',
+        'Priya Sharma',
+        'Lucas Meyer',
+        'Hannah Kim',
+      ];
+      devAccounts = Array.from({ length: Math.min(devAccountCount, 12) }, (_, i) => ({
+        id: `dev-acct-${i + 1}`,
+        displayName: process.env.DESKHUB_DEV_FIRST_NAME && i === 0
+          ? process.env.DESKHUB_DEV_FIRST_NAME
+          : SAMPLE_NAMES[i % SAMPLE_NAMES.length],
+        email: `user${i + 1}@example.com`,
+        avatarUrl: null,
+        needsReauth: false,
+        current: i === 0,
+      }));
+    }
+
+    const getPublicAccounts = () => {
+      if (devAccounts) return devAccounts.map((a) => ({ ...a }));
+      const vaultList = sessionVault.listPublicAccounts();
+      if (vaultList.length > 0) return vaultList;
+      return accounts.list().map((a, idx) => ({
+        id: a.id,
+        email: a.email || '',
+        displayName: a.nickname,
+        avatarUrl: null,
+        needsReauth: false,
+        current: idx === 0,
+      }));
+    };
+
+    // Sync Supabase session changes into encrypted SessionVault (spec 16 §4).
+    if (supabaseClient && typeof supabaseClient.onAuthStateChange === 'function') {
+      supabaseClient.onAuthStateChange((event, session) => {
+        if (session && session.user && session.access_token && session.refresh_token) {
+          const u = session.user;
+          const meta = u.user_metadata || {};
+          sessionVault.upsertSession({
+            userId: u.id,
+            email: u.email || '',
+            displayName: meta.full_name || meta.name || meta.given_name || (u.email ? u.email.split('@')[0] : 'Account'),
+            session: {
+              access_token: session.access_token,
+              refresh_token: session.refresh_token,
+              expires_at: session.expires_at ?? null,
+            },
+            makeActive: true,
+          });
+          emit('accountsUpdated', { accounts: getPublicAccounts() });
+        } else if (event === 'TOKEN_REFRESHED' && !session) {
+          const activeId = sessionVault.getActiveUserId();
+          if (activeId) sessionVault.markNeedsReauth(activeId, true);
+          emit('accountsUpdated', { accounts: getPublicAccounts() });
+        }
+      });
+    }
+
+    const accountsBridge = {
+      list: getPublicAccounts,
+      async switchTo(userId) {
+        if (devAccounts) {
+          const found = devAccounts.find((a) => a.id === userId);
+          if (!found) return { ok: false, reason: 'Account not found.' };
+          devAccounts = devAccounts.map((a) => ({ ...a, current: a.id === userId }));
+          const list = getPublicAccounts();
+          emit('accountsUpdated', { accounts: list });
+          return { ok: true, accounts: list };
+        }
+        const target = sessionVault.getEntryWithSession(userId);
+        if (!target) return { ok: false, reason: 'Account not found.' };
+        // Persist active session before switching.
+        try {
+          const cur = await supabaseClient.client.auth.getSession();
+          if (cur?.data?.session?.user) {
+            const s = cur.data.session;
+            sessionVault.upsertSession({
+              userId: s.user.id,
+              email: s.user.email || '',
+              displayName: (s.user.user_metadata && (s.user.user_metadata.full_name || s.user.user_metadata.name)) || '',
+              session: { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at ?? null },
+              makeActive: false,
+            });
+          }
+        } catch {}
+        if (target.session && target.session.access_token && target.session.refresh_token) {
+          try {
+            const { error } = await supabaseClient.client.auth.setSession({
+              access_token: target.session.access_token,
+              refresh_token: target.session.refresh_token,
+            });
+            if (error) {
+              sessionVault.markNeedsReauth(userId, true);
+            } else {
+              sessionVault.markNeedsReauth(userId, false);
+            }
+          } catch {
+            sessionVault.markNeedsReauth(userId, true);
+          }
+        }
+        sessionVault.setActive(userId);
+        const list = getPublicAccounts();
+        emit('accountsUpdated', { accounts: list });
+        return { ok: true, accounts: list };
+      },
+      async logoutCurrent() {
+        if (devAccounts) {
+          const remaining = devAccounts.filter((a) => !a.current);
+          devAccounts = remaining.map((a, idx) => ({ ...a, current: idx === 0 }));
+          const list = getPublicAccounts();
+          emit('accountsUpdated', { accounts: list });
+          return { ok: true, accounts: list };
+        }
+        const activeId = sessionVault.getActiveUserId();
+        try {
+          await supabaseClient.client.auth.signOut({ scope: 'local' });
+        } catch {}
+        if (activeId) {
+          const rem = sessionVault.remove(activeId);
+          if (rem.nextActiveUserId) {
+            const next = sessionVault.getEntryWithSession(rem.nextActiveUserId);
+            if (next?.session) {
+              try {
+                await supabaseClient.client.auth.setSession({
+                  access_token: next.session.access_token,
+                  refresh_token: next.session.refresh_token,
+                });
+              } catch {
+                sessionVault.markNeedsReauth(rem.nextActiveUserId, true);
+              }
+            }
+          }
+        }
+        const list = getPublicAccounts();
+        emit('accountsUpdated', { accounts: list });
+        return { ok: true, accounts: list };
+      },
+      async add(method) {
+        const res = await signInService.signIn({ method });
+        if (res.ok) {
+          const list = getPublicAccounts();
+          emit('accountsUpdated', { accounts: list });
+          return { ok: true, accounts: list };
+        }
+        return { ok: false, reason: res.reason || 'Sign-in did not complete.' };
+      },
+      async chooseAvatar() {
+        const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+        const pick = await dialog.showOpenDialog(win, {
+          title: 'Choose avatar image',
+          properties: ['openFile'],
+          filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+        });
+        if (pick.canceled || !pick.filePaths || pick.filePaths.length === 0) {
+          return { ok: true, canceled: true };
+        }
+        const filePath = pick.filePaths[0];
+        if (devAccounts) {
+          const cur = devAccounts.find((a) => a.current) || devAccounts[0];
+          if (!cur) return { ok: false, reason: 'No active account.' };
+          const saved = sessionVault.saveAvatar(cur.id, filePath, nativeImage);
+          if (!saved.ok) return { ok: false, reason: saved.reason };
+          devAccounts = devAccounts.map((a) => (a.id === cur.id ? { ...a, avatarUrl: saved.avatarUrl } : a));
+          const list = getPublicAccounts();
+          emit('accountsUpdated', { accounts: list });
+          return { ok: true, avatarUrl: saved.avatarUrl, accounts: list };
+        }
+        const activeId = sessionVault.getActiveUserId();
+        if (!activeId) return { ok: false, reason: 'Sign in first to change your avatar.' };
+        const saved = sessionVault.saveAvatar(activeId, filePath, nativeImage);
+        if (!saved.ok) return { ok: false, reason: saved.reason };
+        const list = getPublicAccounts();
+        emit('accountsUpdated', { accounts: list });
+        return { ok: true, avatarUrl: saved.avatarUrl, accounts: list };
+      },
+    };
+
     registerIpcHandlers({
       ipcMain, logger, registry, accounts, library, ffmpeg, sessions, settings, views: wrappedViews, shell, clipboard, emit, applyKeepAwake,
+      getTheme: resolveTheme, applyTheme, notifications, accountsBridge,
       supabaseConfig, signInService, isPackaged: app.isPackaged, aiBridge, aiBrowser,
       root: paths.root,
       backupsDir: paths.backupsDir,
@@ -268,10 +544,16 @@ function start() {
         }
         callback({ cancel: /^https?:|^wss?:/i.test(details.url) });
       });
-      createMainWindow(settings);
+      const initialTheme = resolveTheme();
+      nativeTheme.themeSource = initialTheme;
+      createMainWindow(settings, initialTheme);
       mainWindow.on('focus', applyKeepAwake);
       mainWindow.on('blur', applyKeepAwake);
+      mainWindow.on('minimize', () => notifications.setMinimized(true));
+      mainWindow.on('restore', () => notifications.setMinimized(false));
+      notifications.startSchedule();
       mainWindow.on('close', () => {
+        notifications.stopSchedule();
         const normal = mainWindow.getNormalBounds();
         settings.setWindowState({ x: normal.x, y: normal.y, width: normal.width, height: normal.height, maximised: mainWindow.isMaximized() });
         views.closeAll();
