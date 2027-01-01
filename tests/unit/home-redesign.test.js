@@ -163,3 +163,18 @@ describe('home-helpers & search ranking', () => {
     expect(ranked[0]?.id).toBe('perplexity');
   });
 });
+
+describe('packaged app.asar boundary', () => {
+  it('never requires src/renderer files from src/main or src/preload', () => {
+    const root = path.resolve(__dirname, '..', '..');
+    for (const dir of ['src/main', 'src/preload', 'src/shared']) {
+      const fullDir = path.join(root, dir);
+      for (const f of fs.readdirSync(fullDir)) {
+        if (!f.endsWith('.js')) continue;
+        const code = fs.readFileSync(path.join(fullDir, f), 'utf8');
+        expect(code, `${dir}/${f} must not require renderer/`).not.toMatch(/require\s*\([^)]*renderer[\\/]/);
+      }
+    }
+    expect(fs.existsSync(path.join(root, 'src/shared/platform-icon-registry.json'))).toBe(true);
+  });
+});

@@ -32,7 +32,7 @@ const { createSessionVault } = require('./session-vault');
 const { createHomeStore } = require('./home-store');
 const { createPlatformIconFetcher } = require('./platform-icon-fetcher');
 const { createPeekStore } = require('./peek-store');
-const platformIconRegistry = require('../renderer/assets/platforms/registry.json');
+const platformIconRegistry = require('../shared/platform-icon-registry.json');
 
 const projectDir = path.join(__dirname, '..', '..');
 const version = app.getVersion();

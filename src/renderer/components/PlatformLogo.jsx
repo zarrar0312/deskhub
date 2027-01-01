@@ -4,7 +4,7 @@
 
 import React from 'react';
 import SpecIcon from './SpecIcon.jsx';
-import registry from '../assets/platforms/registry.json';
+import registry from '../../shared/platform-icon-registry.json';
 import globeUrl from '../assets/icons/globe-simple.svg';
 
 const PLATFORM_URLS = import.meta.glob('../assets/platforms/*.svg', {
