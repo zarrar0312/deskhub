@@ -19,9 +19,9 @@ const LIMITS = {
 };
 
 const WINDOW_DEFAULTS = {
-  width: 1280,
-  height: 800,
-  minWidth: 960,
+  width: 1536,
+  height: 816,
+  minWidth: 912,
   minHeight: 600,
 };
 
@@ -34,7 +34,7 @@ const DEFAULT_SETTINGS = {
   profiles: { askAtStartup: true, lastProfileId: null },
   auth: { defaultMethod: 'loopback', lastMethod: 'loopback' },
   shortcuts: {},
-  privacy: { allowMicrophone: false },
+  privacy: { allowMicrophone: false, showPagePreviews: true },
   system: { keepScreenAwake: false, language: 'en' },
   window: { x: null, y: null, width: 1280, height: 800, maximised: false },
 };
@@ -95,6 +95,28 @@ const CHANNELS = [
   'platforms:list',
   'platforms:addUrl',
   'platforms:openOfficialSite',
+  'platforms:rename',
+  'platforms:remove',
+  'platforms:restore',
+  'home:getState',
+  'home:setPrefs',
+  'home:addCategory',
+  'home:renameCategory',
+  'home:moveCategory',
+  'home:deleteCategory',
+  'home:updateMeta',
+  'home:setOrder',
+  'home:setHidden',
+  'home:saveLayout',
+  'home:renameLayout',
+  'home:deleteLayout',
+  'home:pushRewind',
+  'home:setAskPair',
+  'home:readClipboardUrl',
+  'icons:listCached',
+  'icons:fetchForUrl',
+  'peek:get',
+  'peek:clearAll',
   'views:open',
   'views:show',
   'views:close',
@@ -198,9 +220,12 @@ const CHANNELS = [
   'aiBrowser:setBounds',
   'aiBrowser:hide',
   'aiBrowser:stop',
+  'rail:syncState',
+  'rail:setOpen',
+  'rail:command',
 ];
 
-const EVENTS = ['viewState', 'hostChanged', 'shortcut', 'toast', 'banner', 'profileChanged', 'authState', 'authSession', 'paneAuthBlocked', 'paneFirstTime', 'aiStream', 'aiBrowserState', 'notificationsUpdated', 'accountsUpdated', 'windowFocus'];
+const EVENTS = ['viewState', 'hostChanged', 'shortcut', 'toast', 'banner', 'profileChanged', 'authState', 'authSession', 'paneAuthBlocked', 'paneFirstTime', 'aiStream', 'aiBrowserState', 'notificationsUpdated', 'accountsUpdated', 'windowFocus', 'platformIconUpdated', 'railState', 'railCommand'];
 
 const SETTING_LIMITS = {
   theme: ['light', 'dark', 'system'],

@@ -84,7 +84,7 @@ export default function ProfileDropdown({
     };
     const onPointerDown = (e) => {
       if (panelRef.current?.contains(e.target)) return;
-      if (e.target.closest('[data-testid="p1-profile-pill"]')) return;
+      if (e.target.closest('[data-testid="p1-profile-pill"], [data-testid="dh-rail-account"]')) return;
       if (onClose) onClose();
     };
     window.addEventListener('keydown', onKeyDown, true);
@@ -97,10 +97,13 @@ export default function ProfileDropdown({
 
   if (phase === 'closed') return null;
 
-  const top = anchorRect ? Math.round(anchorRect.bottom + 8) : 68;
-  const right = anchorRect && window.innerWidth >= 376
-    ? Math.max(8, Math.round(window.innerWidth - anchorRect.right))
-    : 8;
+  const isBottomLeft = Boolean(anchorRect && typeof anchorRect.left === 'number');
+  const posStyle = isBottomLeft
+    ? { left: `${Math.max(8, Math.round(anchorRect.left))}px`, bottom: `${Math.max(8, Math.round(anchorRect.bottom ?? 8))}px`, transformOrigin: 'bottom left' }
+    : {
+      top: `${anchorRect ? Math.round(anchorRect.bottom + 8) : 68}px`,
+      right: `${anchorRect && window.innerWidth >= 376 ? Math.max(8, Math.round(window.innerWidth - anchorRect.right)) : 8}px`,
+    };
 
   const activeName = currentAccount?.displayName || 'Signed out';
   const activeEmail = currentAccount?.email || 'No account connected';
@@ -122,7 +125,7 @@ export default function ProfileDropdown({
     const next = e.relatedTarget;
     if (!next) return;
     if (panelRef.current?.contains(next)) return;
-    if (next.closest && next.closest('[data-testid="p1-profile-pill"]')) return;
+    if (next.closest && next.closest('[data-testid="p1-profile-pill"], [data-testid="dh-rail-account"]')) return;
     if (onClose) onClose();
   };
 
@@ -159,7 +162,7 @@ export default function ProfileDropdown({
       role="dialog"
       aria-label="Account"
       tabIndex={-1}
-      style={{ top: `${top}px`, right: `${right}px` }}
+      style={posStyle}
       onTransitionEnd={handlePanelTransitionEnd}
       onBlur={handleBlur}
     >

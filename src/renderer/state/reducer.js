@@ -123,6 +123,44 @@ export function reducer(state, action) {
       };
     case 'platformAdded':
       return { ...state, platforms: [...state.platforms, action.platform] };
+    case 'platformsChanged':
+      return { ...state, platforms: action.platforms };
+    case 'setArrangement': {
+      const specs = Array.isArray(action.specs) ? action.specs.slice(0, 4) : [];
+      if (specs.length === 0) return state;
+      let nextOpen = state.open.slice();
+      const nextPanes = specs.map((s) => {
+        paneCounter += 1;
+        const existingIdx = nextOpen.findIndex((item) => item.platformId === s.platformId);
+        if (existingIdx !== -1) {
+          nextOpen[existingIdx] = {
+            ...nextOpen[existingIdx],
+            profileId: s.accountId ?? nextOpen[existingIdx].profileId ?? null,
+            state: s.viewState || nextOpen[existingIdx].state || 'loading',
+            errorCode: s.errorCode || null,
+          };
+        } else {
+          nextOpen.push({
+            platformId: s.platformId,
+            profileId: s.accountId || null,
+            state: s.viewState || 'loading',
+            errorCode: s.errorCode || null,
+            host: s.url || '',
+            secure: true,
+          });
+        }
+        return { id: paneCounter, platformId: s.platformId, tabs: [s.platformId] };
+      });
+      return withUndo(state, {
+        open: nextOpen,
+        panes: nextPanes,
+        activePaneId: nextPanes[0].id,
+        activeId: nextPanes[0].platformId,
+        splitDirection: action.direction === 'vertical' ? 'vertical' : 'horizontal',
+        screen: 'platform',
+        menu: null,
+      });
+    }
     case 'tempRenameAccount':
       return withUndo(state, {
         profiles: state.profiles.map((p) => (p.id === action.id ? { ...p, displayName: action.name, initial: action.name.charAt(0).toUpperCase() } : p)),

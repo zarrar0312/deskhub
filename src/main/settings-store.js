@@ -33,6 +33,7 @@ const VALIDATORS = {
   'auth.lastMethod': isOneOf(SETTING_LIMITS.authMethod),
   'shortcuts': isShortcutsMap,
   'privacy.allowMicrophone': isBool,
+  'privacy.showPagePreviews': isBool,
   'system.keepScreenAwake': isBool,
   'system.language': isOneOf(['en']),
   'window.x': isNullableNumber,

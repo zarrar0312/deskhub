@@ -16,8 +16,9 @@ const ACCENTS = [
 
 export default function AppearanceSettings() {
   const { state, actions } = useApp();
-  const { appearance, layout, auth } = state.settings;
+  const { appearance, layout, auth, privacy } = state.settings;
   const defaultSignInMethod = auth?.defaultMethod || 'loopback';
+  const showPagePreviews = privacy?.showPagePreviews !== false;
   return (
     <section>
       <h2 className="section-title">General</h2>
@@ -53,6 +54,17 @@ export default function AppearanceSettings() {
       </SettingRow>
       <SettingRow label="Start with the sidebar collapsed">
         <Switch label="Start with the sidebar collapsed" checked={layout.sidebarCollapsed} onChange={(value) => actions.setSetting('layout.sidebarCollapsed', value)} />
+      </SettingRow>
+      <SettingRow label="Show page previews" helper="Captures small local thumbnails when you leave a page so Peek can show where you left off. Never captures Guest sessions; turning off deletes saved previews.">
+        <Switch
+          label="Show page previews"
+          checked={showPagePreviews}
+          onChange={async (value) => {
+            await actions.setSetting('privacy.showPagePreviews', value);
+            await window.deskhub?.home?.setPrefs?.({ showPagePreviews: value });
+            if (!value) await window.deskhub?.peek?.clearAll?.();
+          }}
+        />
       </SettingRow>
     </section>
   );

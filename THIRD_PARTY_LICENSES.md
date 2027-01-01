@@ -24,6 +24,10 @@ Tracks every third-party library used by Desk Hub (`editors.md` section 7, `rema
 | `Inter` (Regular 400 latin & latin-ext `.woff2` from `@fontsource/inter@6.0.1`) | `6.0.1` | SIL OFL-1.1 | `src/renderer/assets/fonts/INTER-OFL-LICENSE.txt` | Top search bar font (`src/renderer/assets/fonts/`) | Yes (bundled locally, no CDN) |
 | `@fontsource-variable/inter` | `6.0.1` | SIL OFL-1.1 | `node_modules/@fontsource-variable/inter/LICENSE` | Shell UI variable typeface (`src/renderer/main.jsx`, spec `04`) | Yes (bundled locally, no CDN) |
 | `@phosphor-icons/react` | `2.1.10` | MIT | `node_modules/@phosphor-icons/react/LICENSE` | Phase 1 top bar, notification panel, profile icons (spec `06`) | Yes |
+| `@phosphor-icons/core` (bundled SVGs) | Spec pack | MIT | `src/renderer/assets/icons/LICENSE-phosphor.txt` | Home redesign UI icons (`src/renderer/assets/icons/`) | Yes |
+| `Inter` & `Inter Display` static TTFs | Spec pack | SIL OFL-1.1 | `src/renderer/assets/fonts/LICENSE-Inter.txt` | Home redesign typeface (`src/renderer/assets/fonts/`) | Yes (bundled locally, no CDN) |
+| `@lobehub/icons-static-svg` (built-in AI platform SVGs) | `1.107.0` | MIT | https://github.com/lobehub/lobe-icons | Bundled logos in `src/renderer/assets/platforms/` (trademarks belong to owners) | Yes |
+| Simple Icons (`chess-com.svg`) | Spec pack | CC0-1.0 | https://github.com/simple-icons/simple-icons | Bundled `chess.com` logo in `src/renderer/assets/platforms/` | Yes |
 | FFmpeg (LGPL external CLI) | System / user-supplied | LGPL-2.1+ | https://ffmpeg.org/legal.html | Video trim/export via `ffmpeg-wrapper.js` (`D3`) | Separate binary if bundled |
 
 ---

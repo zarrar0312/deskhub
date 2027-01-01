@@ -1,0 +1,181 @@
+/* DeskHub Home Redesign — Foundations (spec 01-foundations.md).
+ * All values are CSS pixels for a 1536 x 816 design window (1920 x 1080 at 125% scaling).
+ * Scoped cleanly so the un-redesigned dark theme keeps its existing styling intact.
+ */
+
+@font-face {
+  font-family: 'Inter Local';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('../assets/fonts/Inter-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Inter Local';
+  font-style: normal;
+  font-weight: 500;
+  font-display: block;
+  src: url('../assets/fonts/Inter-Medium.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Inter Local';
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url('../assets/fonts/Inter-SemiBold.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Inter Display';
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url('../assets/fonts/InterDisplay-SemiBold.ttf') format('truetype');
+}
+
+:root[data-theme='light'] {
+  --frame: #F4F5F7;
+  --page: #FFFFFF;
+  --soft: #F4F6F9;
+  --border: #E8EAEE;
+  --border-soft: #EBEDF1;
+  --border-strong: #E3E6EA;
+  --hair: #EEF0F3;
+  --ink: #111418;
+  --label: #3F4652;
+  --muted: #5F6773;
+  --faint: #8A93A0;
+  --placeholder: #6B7280;
+  --sky: #0EA5E9;
+  --sky-text: #0369A1;
+  --sky-bg: #E7F6FD;
+  --sky-line: #BFE6F9;
+  --red: #C42B1C;
+  --dash: #CBD2DB;
+  --hover: #E9EBEF;
+  --disabled: #B9C0CA;
+  --add-bg: #FBFCFD;
+  --tile-bg: #F7F8FA;
+  --tile-border: #E9EBEF;
+  --bar-skel: #E9ECF0;
+  --tick-rest: #DDE1E7;
+  --dot-rest: #C9CFD7;
+  --keycap-border: #E6E8EC;
+  --pin-active-bg: #E4E7EB;
+  --active-circle-border: #E7E9ED;
+  --resume-key-bg: #2A2F37;
+  --x-hover: #4B5563;
+  --account-third: #475569;
+  --guest-dash: #AEB6C1;
+  --sh-1: 0 1px 3px rgba(11, 18, 32, 0.07);
+  --sh-2: 0 10px 28px rgba(11, 18, 32, 0.13);
+  --sh-3: 10px 0 32px rgba(11, 18, 32, 0.16);
+}
+
+/* Keep structural layout tokens defined in dark theme too (dark colors remain existing). */
+:root {
+  --dh-font: 'Inter Local', 'Inter Variable', Inter, 'Segoe UI', system-ui, sans-serif;
+  --dh-font-display: 'Inter Display', 'Inter Local', 'Inter Variable', Inter, system-ui, sans-serif;
+  --dh-ease: cubic-bezier(0.2, 0, 0, 1);
+  --dh-ease-caret: cubic-bezier(0.23, 1, 0.32, 1);
+  --dh-dur-hover: 120ms;
+  --dh-dur-press: 80ms;
+  --dh-dur-release: 160ms;
+  --dh-dur-rail-wait-open: 120ms;
+  --dh-dur-rail-open: 200ms;
+  --dh-dur-rail-wait-close: 300ms;
+  --dh-dur-rail-close: 160ms;
+  --dh-dur-glide: 240ms;
+  --dh-dur-page: 240ms;
+  --dh-dur-popup-in: 160ms;
+  --dh-dur-popup-out: 120ms;
+  --dh-dur-peek-wait: 500ms;
+
+  --r-page: 28px;
+  --r-large: 24px;
+  --r-card: 20px;
+  --r-control: 16px;
+  --r-tile: 12px;
+  --r-key: 8px;
+
+  --rail-rest-w: 56px;
+  --rail-open-w: 224px;
+  --tb-h: 44px;
+}
+
+@supports not (corner-shape: superellipse(1.5)) {
+  :root {
+    --r-page: 21px;
+    --r-large: 18px;
+    --r-card: 15px;
+    --r-control: 12px;
+    --r-tile: 9px;
+    --r-key: 6px;
+  }
+}
+
+.dh-r-page { border-radius: var(--r-page); corner-shape: superellipse(1.5); }
+.dh-r-large { border-radius: var(--r-large); corner-shape: superellipse(1.5); }
+.dh-r-card { border-radius: var(--r-card); corner-shape: superellipse(1.5); }
+.dh-r-control { border-radius: var(--r-control); corner-shape: superellipse(1.5); }
+.dh-r-tile { border-radius: var(--r-tile); corner-shape: superellipse(1.5); }
+.dh-r-key { border-radius: var(--r-key); corner-shape: superellipse(1.5); }
+
+:root[data-theme='dark'] {
+  --frame: #0A0A0A;
+  --page: #0B0D12;
+  --soft: #141821;
+  --border: #232938;
+  --border-soft: #232938;
+  --border-strong: #323B50;
+  --hair: #1E2433;
+  --ink: #F1F5F9;
+  --label: #CBD5E1;
+  --muted: #94A3B8;
+  --faint: #64748B;
+  --placeholder: #8B93A1;
+  --sky: #0EA5E9;
+  --sky-text: #38BDF8;
+  --sky-bg: rgba(14, 165, 233, 0.14);
+  --sky-line: rgba(14, 165, 233, 0.45);
+  --red: #EF4444;
+  --dash: #334155;
+  --hover: #1B2130;
+  --disabled: #475569;
+  --add-bg: #10141D;
+  --tile-bg: #171B26;
+  --tile-border: #252B3B;
+  --bar-skel: #22293A;
+  --tick-rest: #2A3244;
+  --dot-rest: #475569;
+  --keycap-border: #2D3548;
+  --pin-active-bg: #262E40;
+  --active-circle-border: #2E374C;
+  --resume-key-bg: #1E293B;
+  --x-hover: #CBD5E1;
+  --account-third: #64748B;
+  --guest-dash: #475569;
+  --sh-1: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --sh-2: 0 10px 28px rgba(0, 0, 0, 0.5);
+  --sh-3: 10px 0 32px rgba(0, 0, 0, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dh-home-root *,
+  .dh-rail-v2 *,
+  .dh-titlebar-v2 *,
+  .dh-search-v2 * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+:root[data-reduce-motion='true'] .dh-home-root *,
+:root[data-reduce-motion='true'] .dh-rail-v2 *,
+:root[data-reduce-motion='true'] .dh-titlebar-v2 *,
+:root[data-reduce-motion='true'] .dh-search-v2 * {
+  transition: none !important;
+  animation: none !important;
+}

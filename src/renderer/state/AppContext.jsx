@@ -42,6 +42,37 @@ export function AppProvider({ children }) {
         if (listed.ok) dispatch({ type: 'profilesChanged', profiles: listed.data.profiles });
       },
 
+      async refreshPlatforms() {
+        const listed = await bridge().platforms.list();
+        if (listed.ok) dispatch({ type: 'platformsChanged', platforms: listed.data });
+      },
+
+      async openArrangement(paneSpecs = [], direction = 'horizontal') {
+        const valid = (Array.isArray(paneSpecs) ? paneSpecs : [])
+          .filter((s) => s && typeof s.platformId === 'string' && s.platformId)
+          .slice(0, 4);
+        if (valid.length === 0) return { ok: false };
+        const opened = [];
+        for (const spec of valid) {
+          const res = await bridge().views.open(spec.platformId, spec.accountId ?? null);
+          if (res?.ok) {
+            opened.push({
+              platformId: spec.platformId,
+              accountId: spec.accountId ?? res.data.accountId ?? null,
+              viewState: res.data.state,
+              errorCode: res.data.errorCode || null,
+              url: spec.url || '',
+            });
+          }
+        }
+        if (opened.length === 0) {
+          toast('openFailed', { text: 'Could not open those platforms right now.' });
+          return { ok: false };
+        }
+        dispatch({ type: 'setArrangement', specs: opened, direction });
+        return { ok: true, opened };
+      },
+
       async setSetting(key, value) {
         const result = await bridge().settings.set(key, value);
         const settings = await bridge().settings.get();

@@ -156,7 +156,9 @@ function createPlatformRegistry({ settingsDir, backupsDir, logger, fsImpl = fs, 
     const cleanName = (nickname && String(nickname).trim()) || host.replace(/^www\./, '');
     const id = `custom-${Date.now().toString(36)}`;
     const nextOrder = platforms.reduce((m, p) => Math.max(m, p.order || 0), 0) + 1;
-    const item = entry(nextOrder, id, cleanName, cleanName.charAt(0).toUpperCase(), url.toString(), [host], [], url.origin, true);
+    const rawFirst = cleanName.charAt(0).toUpperCase();
+    const safeMonogram = /^[A-Z]$/.test(rawFirst) ? rawFirst : 'W';
+    const item = entry(nextOrder, id, cleanName, safeMonogram, url.toString(), [host], [], url.origin, true);
     platforms.push(item);
     try {
       writeJsonAtomic(filePath, { schemaVersion: 1, platforms }, fsImpl);
@@ -164,11 +166,48 @@ function createPlatformRegistry({ settingsDir, backupsDir, logger, fsImpl = fs, 
     return { ok: true, data: item };
   }
 
+  function renameById(id, rawName) {
+    const target = platforms.find((p) => p.id === id);
+    const clean = String(rawName || '').trim().slice(0, 48);
+    if (!target || !clean) return { ok: false };
+    target.name = clean;
+    const rawFirst = clean.charAt(0).toUpperCase();
+    if (/^[A-Z]$/.test(rawFirst)) target.monogram = rawFirst;
+    try {
+      writeJsonAtomic(filePath, { schemaVersion: 1, platforms }, fsImpl);
+    } catch (_) {}
+    return { ok: true, data: { ...target } };
+  }
+
+  function removeById(id) {
+    const idx = platforms.findIndex((p) => p.id === id);
+    if (idx === -1) return { ok: false };
+    const [removed] = platforms.splice(idx, 1);
+    try {
+      writeJsonAtomic(filePath, { schemaVersion: 1, platforms }, fsImpl);
+    } catch (_) {}
+    return { ok: true, removed, isCustom: String(id).startsWith('custom-') };
+  }
+
+  function restoreEntry(saved) {
+    if (!saved || typeof saved.id !== 'string') return { ok: false };
+    if (platforms.some((p) => p.id === saved.id)) return { ok: true, data: saved };
+    platforms.push(saved);
+    platforms.sort((a, b) => (a.order || 0) - (b.order || 0));
+    try {
+      writeJsonAtomic(filePath, { schemaVersion: 1, platforms }, fsImpl);
+    } catch (_) {}
+    return { ok: true, data: saved };
+  }
+
   return {
     load,
     list: () => platforms.filter((item) => item.enabled).map(({ notes, ...publicFields }) => publicFields),
     get: (id) => platforms.find((item) => item.id === id) || null,
     addCustom,
+    renameById,
+    removeById,
+    restoreEntry,
   };
 }
 

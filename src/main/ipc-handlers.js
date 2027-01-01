@@ -260,6 +260,141 @@ function registerIpcHandlers(ctx) {
     });
     return ok({});
   });
+  handle('platforms:rename', (id, name) => {
+    if (!isString(id, 60) || !isString(name, 48)) return fail();
+    const res = registry.renameById(id, name);
+    return res.ok ? ok(res.data) : fail();
+  });
+  handle('platforms:remove', (id) => {
+    if (!isString(id, 60)) return fail();
+    const res = registry.removeById(id);
+    if (!res.ok) return fail();
+    if (ctx.peekStore) ctx.peekStore.deleteForPlatform(id);
+    if (ctx.iconFetcher && res.removed?.startUrl) {
+      try { ctx.iconFetcher.deleteForHost(new URL(res.removed.startUrl).hostname); } catch {}
+    }
+    return ok({ removed: res.removed, isCustom: res.isCustom });
+  });
+  handle('platforms:restore', (saved) => {
+    if (!saved || typeof saved !== 'object' || !isString(saved.id, 60)) return fail();
+    const res = registry.restoreEntry(saved);
+    return res.ok ? ok(res.data) : fail();
+  });
+
+  // Home redesign persistent state (specs 02–07)
+  handle('home:getState', () => ok(ctx.homeStore ? ctx.homeStore.get() : null));
+  handle('home:setPrefs', (patch) => {
+    if (!ctx.homeStore || !patch || typeof patch !== 'object') return fail();
+    const next = ctx.homeStore.setPrefs(patch);
+    if (patch.showPagePreviews === false && ctx.peekStore) ctx.peekStore.clearAll();
+    return ok(next);
+  });
+  handle('home:addCategory', (name) => {
+    if (!ctx.homeStore || !isString(name, 24)) return fail();
+    const res = ctx.homeStore.addCategory(name);
+    return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', reason: res.reason };
+  });
+  handle('home:renameCategory', (oldName, newName) => {
+    if (!ctx.homeStore || !isString(oldName, 24) || !isString(newName, 24)) return fail();
+    const res = ctx.homeStore.renameCategory(oldName, newName);
+    return res.ok ? ok(res) : { ok: false, errorCode: 'E-APP-002', reason: res.reason };
+  });
+  handle('home:moveCategory', (name, delta) => {
+    if (!ctx.homeStore || !isString(name, 24) || !Number.isFinite(delta)) return fail();
+    const res = ctx.homeStore.moveCategory(name, delta);
+    return res.ok ? ok(res) : fail();
+  });
+  handle('home:deleteCategory', (name) => {
+    if (!ctx.homeStore || !isString(name, 24)) return fail();
+    const res = ctx.homeStore.deleteCategory(name);
+    return res.ok ? ok(res) : fail();
+  });
+  handle('home:updateMeta', (platformId, patch) => {
+    if (!ctx.homeStore || !isString(platformId, 60) || !patch || typeof patch !== 'object') return fail();
+    return ok(ctx.homeStore.updatePlatformMeta(platformId, patch));
+  });
+  handle('home:setOrder', (orderedIds) => {
+    if (!ctx.homeStore || !Array.isArray(orderedIds) || orderedIds.length > 200) return fail();
+    return ok(ctx.homeStore.setPlatformOrder(orderedIds));
+  });
+  handle('home:setHidden', (platformId, hidden) => {
+    if (!ctx.homeStore || !isString(platformId, 60) || !isBoolean(hidden)) return fail();
+    return ok(ctx.homeStore.setHidden(platformId, hidden));
+  });
+  handle('home:saveLayout', (payload) => {
+    if (!ctx.homeStore || !payload || typeof payload !== 'object') return fail();
+    const res = ctx.homeStore.saveLayout(payload);
+    return res.ok ? ok(res) : fail();
+  });
+  handle('home:renameLayout', (id, name) => {
+    if (!ctx.homeStore || !isString(id, 40) || !isString(name, 40)) return fail();
+    const res = ctx.homeStore.renameLayout(id, name);
+    return res.ok ? ok(res) : fail();
+  });
+  handle('home:deleteLayout', (id) => {
+    if (!ctx.homeStore || !isString(id, 40)) return fail();
+    const res = ctx.homeStore.deleteLayout(id);
+    return res.ok ? ok(res) : fail();
+  });
+  handle('home:pushRewind', (payload) => {
+    if (!ctx.homeStore || !payload || typeof payload !== 'object') return fail();
+    return ok(ctx.homeStore.pushRewindSnapshot(payload));
+  });
+  handle('home:setAskPair', (pair) => {
+    if (!ctx.homeStore || !Array.isArray(pair)) return fail();
+    return ok(ctx.homeStore.setAskPair(pair));
+  });
+  handle('home:readClipboardUrl', () => {
+    const raw = String(ctx.clipboard.readText() || '').trim();
+    if (!raw || raw.length > 2048 || /\s/.test(raw)) return ok({ url: null });
+    if (/^(file|javascript|data|mailto):/i.test(raw)) return ok({ url: null });
+    const candidate = /^https?:\/\//i.test(raw) ? raw : (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(raw) ? `https://${raw}` : '');
+    if (!candidate) return ok({ url: null });
+    try {
+      const u = new URL(candidate);
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') return ok({ url: null });
+      const host = u.hostname.toLowerCase();
+      if (!host.includes('.') || host === 'localhost' || /^127\.|^10\.|^192\.168\./.test(host)) return ok({ url: null });
+      return ok({ url: u.toString(), host: host.replace(/^www\./, '') });
+    } catch {
+      return ok({ url: null });
+    }
+  });
+  handle('icons:listCached', () => ok(ctx.iconFetcher ? ctx.iconFetcher.listCached() : {}));
+  handle('icons:fetchForUrl', async (rawUrl) => {
+    if (!isString(rawUrl, 2048) || !ctx.iconFetcher) return ok({ dataUrl: null });
+    const dataUrl = await ctx.iconFetcher.fetchIconForUrl(rawUrl);
+    return ok({ dataUrl });
+  });
+  handle('peek:get', (platformId, accountId) => {
+    if (!isString(platformId, 60) || !isString(accountId, 80) || !ctx.peekStore) return ok(null);
+    return ok(ctx.peekStore.get(platformId, accountId));
+  });
+  handle('peek:clearAll', () => {
+    if (ctx.peekStore) ctx.peekStore.clearAll();
+    return ok({});
+  });
+
+  handle('rail:syncState', (payload) => {
+    if (!payload || typeof payload !== 'object') return fail();
+    if (ctx.syncRailOverlay) ctx.syncRailOverlay(payload);
+    return ok({});
+  });
+
+  // rail:setOpen and rail:command accept only the trusted railOverlayView sender (never websites).
+  for (const ch of ['rail:setOpen', 'rail:command']) {
+    registered.add(ch);
+    ipcMain.handle(ch, async (event, arg) => {
+      const railWc = ctx.railContents ? ctx.railContents() : null;
+      if (!railWc || event.sender !== railWc) {
+        logger.warn('ipc.refused', { channel: ch }, 'unknown rail caller');
+        return fail();
+      }
+      if (ch === 'rail:setOpen' && ctx.setRailOverlayOpen) ctx.setRailOverlayOpen(Boolean(arg));
+      if (ch === 'rail:command' && arg && typeof arg === 'object') ctx.emit('railCommand', arg);
+      return ok({});
+    });
+  }
 
   handle('views:open', (id, profileId) => {
     if (!knownPlatform(id)) return fail();

@@ -37,7 +37,7 @@ function classifyLoadError(errorCode, online) {
   return 'E-NET-003';
 }
 
-function createViewManager({ electron, getWindow, registry, sessions, accounts, settings, logger, emit, onPaneAuthRequest = null, now = () => Date.now() }) {
+function createViewManager({ electron, getWindow, registry, sessions, accounts, settings, logger, emit, onPaneAuthRequest = null, onFaviconUpdated = null, onBeforeDestroy = null, onChildViewAdded = null, now = () => Date.now() }) {
   const { WebContentsView, shell, net } = electron;
   const entries = new Map();
   let activeId = null;
@@ -222,6 +222,14 @@ function createViewManager({ electron, getWindow, registry, sessions, accounts, 
       }
     };
     contents.on('did-navigate', noteNavigation);
+    if (typeof onFaviconUpdated === 'function') {
+      contents.on('page-favicon-updated', (_event, favicons) => {
+        try {
+          const curHost = hostOf(contents.getURL() || entry.platform.startUrl);
+          if (curHost) onFaviconUpdated({ host: curHost, favicons, platformId: entry.platform.id });
+        } catch {}
+      });
+    }
     contents.on('did-navigate-in-page', (event, url, isMainFrame) => {
       if (isMainFrame) noteNavigation(event, url);
     });
@@ -353,6 +361,7 @@ function createViewManager({ electron, getWindow, registry, sessions, accounts, 
     entry.view = view;
     entry.state = 'loading';
     getWindow().contentView.addChildView(view);
+    if (typeof onChildViewAdded === 'function') onChildViewAdded();
     wireWebContents(entry, view, profileSession);
     checkCookieHint(entry, profileSession);
     applyBounds(entry);
@@ -365,6 +374,9 @@ function createViewManager({ electron, getWindow, registry, sessions, accounts, 
   function destroyView(entry) {
     if (!entry.view) return;
     const { view } = entry;
+    if (typeof onBeforeDestroy === 'function' && entry.accountId && !view.webContents.isDestroyed()) {
+      try { onBeforeDestroy({ webContents: view.webContents, platformId: entry.platform.id, accountId: entry.accountId }); } catch {}
+    }
     entry.lastUrl = view.webContents.isDestroyed() ? entry.lastUrl : view.webContents.getURL() || entry.lastUrl;
     try {
       getWindow().contentView.removeChildView(view);

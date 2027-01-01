@@ -29,11 +29,20 @@ const { createAiBrowserManager } = require('./ai-browser-manager');
 const { createAiBridge } = require('../ai/gateway/ipc-bridge');
 const { createNotificationsService, createDevFixtureItems } = require('./notifications-service');
 const { createSessionVault } = require('./session-vault');
+const { createHomeStore } = require('./home-store');
+const { createPlatformIconFetcher } = require('./platform-icon-fetcher');
+const { createPeekStore } = require('./peek-store');
+const platformIconRegistry = require('../renderer/assets/platforms/registry.json');
 
 const projectDir = path.join(__dirname, '..', '..');
 const version = app.getVersion();
 let mainWindow = null;
 let shellView = null;
+let railOverlayView = null;
+let railOverlayVisible = false;
+let railOverlayOpen = false;
+let railOverlayPinned = false;
+let railShrinkTimer = null;
 let powerBlockerId = null;
 let overlayActive = false;
 const pendingBanners = [];
@@ -78,7 +87,30 @@ function emit(eventName, payload) {
 function titleBarOverlayOptions(theme) {
   return theme === 'dark'
     ? { color: '#0A0A0A', symbolColor: '#E3E5E8', height: 44 }
-    : { color: '#FFFFFF', symbolColor: '#3C4043', height: 44 };
+    : { color: '#F4F5F7', symbolColor: '#3C4043', height: 44 };
+}
+
+function fitRailOverlay() {
+  if (!mainWindow || mainWindow.isDestroyed() || !railOverlayView || railOverlayView.webContents.isDestroyed()) return;
+  if (!railOverlayVisible) {
+    railOverlayView.setVisible(false);
+    return;
+  }
+  const [, height] = mainWindow.getContentSize();
+  if (railOverlayOpen) {
+    railOverlayView.setBounds({ x: 0, y: 0, width: railOverlayPinned ? 224 : 256, height });
+  } else {
+    railOverlayView.setBounds({ x: 0, y: 44, width: 56, height: Math.max(0, height - 44) });
+  }
+  railOverlayView.setVisible(true);
+}
+
+function bringRailOverlayToTop() {
+  if (!mainWindow || mainWindow.isDestroyed() || !railOverlayView || railOverlayView.webContents.isDestroyed()) return;
+  try {
+    mainWindow.contentView.addChildView(railOverlayView);
+  } catch (_) {}
+  fitRailOverlay();
 }
 
 function createMainWindow(settings, initialTheme = 'dark') {
@@ -94,7 +126,7 @@ function createMainWindow(settings, initialTheme = 'dark') {
     minHeight: WINDOW_DEFAULTS.minHeight,
     title: 'DeskHub',
     icon: path.join(__dirname, '..', '..', 'assets', 'icon.ico'),
-    backgroundColor: initialTheme === 'dark' ? '#0A0A0A' : '#FFFFFF',
+    backgroundColor: initialTheme === 'dark' ? '#0A0A0A' : '#F4F5F7',
     titleBarStyle: 'hidden',
     ...(process.platform === 'win32' ? { titleBarOverlay: titleBarOverlayOptions(initialTheme) } : {}),
     show: false,
@@ -106,10 +138,20 @@ function createMainWindow(settings, initialTheme = 'dark') {
       [`--deskhub-theme=${initialTheme}`],
     ),
   });
+  railOverlayView = new WebContentsView({
+    webPreferences: shellWebPreferences(
+      path.join(__dirname, '..', 'preload', 'preload.js'),
+      [`--deskhub-theme=${initialTheme}`],
+    ),
+  });
+  railOverlayView.setBackgroundColor('#00000000');
+  railOverlayView.setVisible(false);
   mainWindow.contentView.addChildView(shellView);
+  mainWindow.contentView.addChildView(railOverlayView);
   const fitShell = () => {
     const [width, height] = mainWindow.getContentSize();
     shellView.setBounds({ x: 0, y: 0, width, height });
+    fitRailOverlay();
   };
   fitShell();
   mainWindow.on('resize', fitShell);
@@ -117,10 +159,17 @@ function createMainWindow(settings, initialTheme = 'dark') {
   mainWindow.on('unmaximize', fitShell);
   shellView.webContents.on('will-navigate', (event) => event.preventDefault());
   shellView.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  railOverlayView.webContents.on('will-navigate', (event) => event.preventDefault());
+  railOverlayView.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   attachShortcuts(shellView.webContents, (name) => emit('shortcut', { name }), () => settings.get().shortcuts, () => overlayActive);
   const devUrl = !app.isPackaged && process.env.DESKHUB_DEV_URL;
-  if (devUrl) shellView.webContents.loadURL(devUrl);
-  else shellView.webContents.loadFile(path.join(__dirname, '..', '..', 'dist', 'index.html'));
+  if (devUrl) {
+    shellView.webContents.loadURL(devUrl);
+    railOverlayView.webContents.loadURL(`${devUrl}${devUrl.includes('?') ? '&' : '?'}mode=rail`);
+  } else {
+    shellView.webContents.loadFile(path.join(__dirname, '..', '..', 'dist', 'index.html'));
+    railOverlayView.webContents.loadFile(path.join(__dirname, '..', '..', 'dist', 'index.html'), { query: { mode: 'rail' } });
+  }
   shellView.webContents.once('did-finish-load', () => {
     mainWindow.show();
     shellView.webContents.focus();
@@ -179,6 +228,17 @@ function start() {
         emit('toast', { code: 'saved', params: { text: 'Saved to your Library.' } });
       },
     });
+    const homeStore = createHomeStore({ settingsDir: paths.settingsDir, logger });
+    homeStore.load();
+    const bundledHosts = new Set(Object.keys(platformIconRegistry || {}));
+    const iconFetcher = createPlatformIconFetcher({
+      userDataDir: paths.internalDir,
+      electronSession: session,
+      bundledHosts,
+      logger,
+    });
+    const peekStore = createPeekStore({ userDataDir: paths.internalDir, logger });
+
     const electronParts = { WebContentsView, shell, net };
     const views = createViewManager({
       electron: electronParts,
@@ -189,6 +249,16 @@ function start() {
       settings,
       logger,
       emit,
+      onFaviconUpdated: ({ host, favicons }) => {
+        iconFetcher.saveFromFaviconList(host, favicons).then((dataUrl) => {
+          if (dataUrl) emit('platformIconUpdated', { host: host.replace(/^www\./, ''), dataUrl });
+        }).catch(() => {});
+      },
+      onBeforeDestroy: ({ webContents, platformId, accountId }) => {
+        const enabled = settings.get().privacy?.showPagePreviews !== false && homeStore.get().prefs?.showPagePreviews !== false;
+        peekStore.capture({ webContents, platformId, accountId, enabled }).catch(() => {});
+      },
+      onChildViewAdded: () => bringRailOverlayToTop(),
     });
     const wrappedViews = {
       ...views,
@@ -257,7 +327,7 @@ function start() {
     const applyTheme = (theme) => {
       nativeTheme.themeSource = theme;
       if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.setBackgroundColor(theme === 'dark' ? '#0A0A0A' : '#FFFFFF');
+        mainWindow.setBackgroundColor(theme === 'dark' ? '#0A0A0A' : '#F4F5F7');
         if (process.platform === 'win32' && typeof mainWindow.setTitleBarOverlay === 'function') {
           mainWindow.setTitleBarOverlay(titleBarOverlayOptions(theme));
         }
@@ -459,6 +529,7 @@ function start() {
           await supabaseClient.client.auth.signOut({ scope: 'local' });
         } catch {}
         if (activeId) {
+          peekStore.deleteForAccount(activeId);
           const rem = sessionVault.remove(activeId);
           if (rem.nextActiveUserId) {
             const next = sessionVault.getEntryWithSession(rem.nextActiveUserId);
@@ -521,10 +592,34 @@ function start() {
     registerIpcHandlers({
       ipcMain, logger, registry, accounts, library, ffmpeg, sessions, settings, views: wrappedViews, shell, clipboard, emit, applyKeepAwake,
       getTheme: resolveTheme, applyTheme, notifications, accountsBridge,
+      homeStore, iconFetcher, peekStore,
       supabaseConfig, signInService, isPackaged: app.isPackaged, aiBridge, aiBrowser,
       root: paths.root,
       backupsDir: paths.backupsDir,
       shellContents: () => (shellView ? shellView.webContents : null),
+      railContents: () => (railOverlayView && !railOverlayView.webContents.isDestroyed() ? railOverlayView.webContents : null),
+      syncRailOverlay: (payload) => {
+        railOverlayVisible = Boolean(payload.visible);
+        railOverlayPinned = Boolean(payload.pinned);
+        if (railOverlayPinned) railOverlayOpen = true;
+        if (railOverlayView && !railOverlayView.webContents.isDestroyed()) {
+          railOverlayView.webContents.send('event:railState', payload);
+        }
+        bringRailOverlayToTop();
+      },
+      setRailOverlayOpen: (open) => {
+        if (railShrinkTimer) { clearTimeout(railShrinkTimer); railShrinkTimer = null; }
+        if (open || railOverlayPinned) {
+          railOverlayOpen = true;
+          fitRailOverlay();
+        } else {
+          railShrinkTimer = setTimeout(() => {
+            railShrinkTimer = null;
+            railOverlayOpen = false;
+            fitRailOverlay();
+          }, 190);
+        }
+      },
       getWindow: () => mainWindow,
       quit: () => app.quit(),
       restartAsNew: () => {

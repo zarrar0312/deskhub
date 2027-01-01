@@ -18,7 +18,7 @@ import ErrorView from '../components/ErrorView.jsx';
 import SignInModal from '../components/SignInModal.jsx';
 import Icon from '../components/Icon.jsx';
 
-export default function PlatformScreen() {
+export default function PlatformScreen({ copyHint = null, onDismissCopyHint = null }) {
   const { state, actions } = useApp();
   const containerRef = useRef(null);
   const bodyRefs = useRef({});
@@ -146,7 +146,7 @@ export default function PlatformScreen() {
       detachGestures();
       window.removeEventListener('resize', measureAndSnapResize);
     };
-  }, [panes, weights, panelOpen, state.sidebarCollapsed, state.banners.length, state.splitDirection, state.paneAuthBlockedByPlatform, state.paneFirstTimeByPlatform]);
+  }, [panes, weights, panelOpen, state.sidebarCollapsed, state.banners.length, state.splitDirection, state.paneAuthBlockedByPlatform, state.paneFirstTimeByPlatform, copyHint]);
 
   // Keep active split visible on its whole stage (instant snap, zero animation, KS-G08, KS-G10, KS-R13).
   useEffect(() => {
@@ -420,6 +420,38 @@ export default function PlatformScreen() {
                     </div>
                   )}
                 </div>
+                {copyHint && pane.platformId && (
+                  <div
+                    role="status"
+                    data-testid="pane-copy-hint"
+                    style={{
+                      height: 32,
+                      flex: 'none',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      padding: '0 12px',
+                      fontSize: 12.5,
+                      fontWeight: 500,
+                      background: 'var(--sky-bg, #E7F6FD)',
+                      borderBottom: '1px solid var(--sky-line, #BFE6F9)',
+                      color: 'var(--sky-text, #0369A1)',
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    <span>Copied. Press Ctrl+V</span>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      style={{ width: 20, height: 20, color: 'inherit' }}
+                      aria-label="Dismiss copy hint"
+                      onClick={() => onDismissCopyHint?.()}
+                    >
+                      <Icon name="close" size={12} />
+                    </button>
+                  </div>
+                )}
                 {pane.platformId && state.paneFirstTimeByPlatform?.[pane.platformId] && (
                   <div
                     role="status"
